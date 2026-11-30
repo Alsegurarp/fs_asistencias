@@ -27,20 +27,77 @@ cada uno tendrá su propia cuenta con el mismo alcance.
 
 ## Consultas y descargas
 
-- **Asistencias.** Filtros por empleado, rango de fechas y sede. Cada filtro
-  funciona de forma individual y en cualquier combinación.
-- **Jornada.** Resumen semanal por empleado con horas trabajadas, ordinarias
-  y extra y días con incidencias. El detalle diario muestra entradas, salidas,
-  descansos registrados y totales. Los días con marcajes faltantes se
-  identifican como incompletos.
-- **Trazabilidad.** El detalle del marcaje muestra fecha, hora, sede y
-  terminal de origen. Cuando exista una corrección, muestra el registro
-  original, el ajuste, quién lo realizó, cuándo y por qué.
-- **Eventos de terminal.** Desde un marcaje se puede abrir el evento
-  asociado y consultar las resoluciones y ajustes de sus incidencias.
-  La consulta de acciones de terminal sin marcaje sigue pendiente.
-- **Descargas.** La evidencia se puede descargar en PDF y CSV, con el alcance
-  de empresa y los filtros aplicados a la consulta.
+Todo se muestra en español, con nombres de empleados y sedes en lugar de
+identificadores, y en la hora de la empresa.
+
+- **Periodo.** Atajos para los últimos 7 días, este mes, el mes anterior y
+  este año, y **Elegir mes**, del mes en que la empresa llegó a Zenit al mes
+  actual; sólo se ofrecen los meses con registros para el empleado o la sede
+  filtrados. También se puede elegir un rango libre de hasta un año en el
+  calendario, que empieza la semana en el día que configuró la empresa. Una
+  consulta de más de 20,000 registros pide acotarla con el Error 732.
+- **Marcajes.** Fecha, hora, empleado, sede, acción (entrada, salida, inicio
+  o fin de comida), medio y si tuvo incidencia. Filtros por periodo,
+  empleado, sede y acción, y sólo los que tuvieron incidencia. Cambiar un
+  filtro vuelve a consultar. El campo de empleado despliega la lista al hacer
+  clic y la filtra mientras se escribe.
+- **Tablas.** Se ordenan por cualquier columna, de 10 en 10 al inicio, con
+  25, 50 o 100 por página. El orden se conserva al paginar y al descargar.
+- **Detalle de un marcaje.** Folio para citarlo, hora del marcaje y hora en
+  que llegó a Zenit, ubicación y sus incidencias con la decisión, el motivo,
+  quién la resolvió y cuándo.
+- **Jornadas.** Por semana o por mes, por empleado: días trabajados, faltas,
+  retardos, horas trabajadas, ordinarias y extra, incidencias y el cierre (en
+  el mes, cuántas de sus semanas están cerradas). Un turno que cruza la
+  medianoche cuenta en el día en que empezó.
+- **Incidencias.** Tipo, estado, decisión (justificada, confirmada o
+  ajustada), ajuste, motivo y responsable. Filtros por periodo (por omisión,
+  todas las fechas), estado, tipo y sede.
+- **Bitácora.** Quién hizo qué y cuándo, en frases: altas y bajas, cambios
+  de horario y de sede, tarjetas, reaperturas de cierres con su motivo,
+  resoluciones de incidencias e invitaciones. Filtros por periodo, tipo de
+  acción y quién actuó (personas, lectores o el sistema).
+- **Concentrado de un empleado.** Al abrir a una persona: ficha, cifras del
+  periodo, día por día con horario, entrada, salida, horas y asistencia,
+  semanas con su cierre y el acuse del trabajador, y sus incidencias.
+- **Faltas y retardos.** Zenit todavía no los registra. El portal los calcula
+  contra el horario asignado a cada persona, con 10 minutos de tolerancia en
+  la entrada, y lo indica en pantalla y en las descargas.
+- **Descargas.** Cada vista se descarga en CSV y PDF. El encabezado lleva la
+  empresa auditada, el periodo, los filtros, la zona horaria, la fecha y hora
+  de descarga, quién descargó y el total de registros. El CSV abre con acentos
+  en Excel. El PDF se genera con FPDF, renglón por renglón: no tiene tope de
+  renglones (un año de 20 personas, 13,000 marcajes, sale en menos de dos
+  segundos), repite el encabezado de la tabla en cada página y la numera.
+  **Descargar PDF** ofrece el periodo consultado o **Por meses**, que genera
+  un PDF por cada mes marcado, uno tras otro. La cola muestra el avance de
+  cada archivo y cuánto falta, en total y por archivo. Estima con los registros
+  de cada mes y con la velocidad de internet que mide en las propias
+  descargas; antes de la primera usa la que informa el navegador, si la da.
+  Cada archivo listo tiene su botón **Guardar**. El único límite es el de cualquier
+  consulta: 20,000 registros (Error 732).
+- **Expediente completo de la empresa.** Paquete firmado con todos los
+  registros. Se prepara en Zenit y pide contraseña y código para descargarlo.
+
+## Vista de prueba
+
+`audit-portal/prueba/` levanta el portal real contra un backend y un Keycloak
+falsos, con una empresa ficticia de 20 personas e historial desde enero de 2025
+(retardos, faltas, vacaciones, incapacidad, horas extra, turnos que cruzan la
+medianoche, un ingreso, una baja e incidencias). En el mes en curso entra
+personal de temporada y el mes llega a 2,100 marcajes, para probar descargas
+grandes. Sirve para revisar la interfaz
+sin servidores y es la base de la prueba de CI `portal-auditoria`:
+
+```powershell
+docker compose -f audit-portal/prueba/compose.yaml up --build --detach --wait
+# https://localhost:9443/auditoria/ — aceptar el certificado local; «Iniciar sesión» entra sin contraseña
+$env:NODE_TLS_REJECT_UNAUTHORIZED = "0"; node --test audit-portal/prueba/portal.test.mjs
+docker compose -f audit-portal/prueba/compose.yaml down --volumes
+```
+
+PHP no muestra avisos en la página: van al registro del contenedor, y la
+prueba de CI falla si aparece alguno.
 
 ## Integración y despliegue
 

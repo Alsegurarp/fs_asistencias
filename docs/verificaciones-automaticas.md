@@ -78,12 +78,13 @@ también aprobó los cuatro trabajos en la
 ## Qué ejecuta
 
 Se dispara al subir cambios, abrir o actualizar una petición de cambios y a
-petición manual. Tiene cuatro trabajos independientes:
+petición manual. Tiene cinco trabajos independientes:
 
 | Trabajo | Comprobaciones |
 | --- | --- |
 | Backend | Construcción y unitarias; integración con PostgreSQL desechable; importación del realm, protección OTP y readiness con HTTP 200/503 |
 | Portal | Construcción y pruebas con dos procesos, sin red durante las pruebas |
+| Portal de auditoría | Levanta el portal PHP con datos de prueba (`audit-portal/prueba/`) y recorre vistas, orden, paginación, descargas CSV/PDF (un año completo en un PDF) y el error 731. Falla si PHP registra un aviso |
 | Android | Unitarias, lint y construcción de APK de app e instrumentación |
 | Contrato y seguridad | Contrato y ejemplos, secretos en todo el historial, construcción de las cinco imágenes, autoensayo de respaldo concurrente y restauración sin red, SBOM y análisis de vulnerabilidades |
 
@@ -109,8 +110,9 @@ El workflow queda habilitado en `main`. Los resultados por commit se consultan e
 
 ### Regla para integrar en `main`
 
-Una petición de cambios se integra sólo si los cuatro trabajos (`backend`,
-`portal`, `android` y `contrato-y-seguridad`) aprobaron en su último commit.
+Una petición de cambios se integra sólo si los cinco trabajos (`backend`,
+`portal`, `portal-auditoria`, `android` y `contrato-y-seguridad`) aprobaron en
+su último commit.
 Si alguno queda en rojo, se corrige en la misma rama antes de integrar, aunque
 el fallo parezca ajeno al cambio. Por ejemplo, una vulnerabilidad nueva en una
 imagen también bloquea la integración.
@@ -127,15 +129,23 @@ docker compose build backend web db keycloak backup
 .\infra\check-images.ps1
 ```
 
+Si el cambio toca el portal de auditoría:
+
+```powershell
+docker compose -f audit-portal/prueba/compose.yaml up --build --detach --wait
+$env:NODE_TLS_REJECT_UNAUTHORIZED = "0"; node --test audit-portal/prueba/portal.test.mjs
+docker compose -f audit-portal/prueba/compose.yaml down --volumes
+```
+
 Aprobar en local no sustituye a Actions. Antes de integrar, revisa en la
-petición que los cuatro trabajos estén en verde.
+petición que los cinco trabajos estén en verde.
 
 El 27 de noviembre de 2026 se integró la
 [PR #81](https://github.com/Alsegurarp/fs_asistencias/pull/81) con `backend` y
 `contrato-y-seguridad` en rojo, porque GitHub todavía no exige los trabajos.
 Para que GitHub bloquee el botón de integrar, un administrador del repositorio
 debe activar en *Settings → Branches* una regla para `main` con
-*Require status checks to pass before merging* y marcar los cuatro trabajos.
+*Require status checks to pass before merging* y marcar los cinco trabajos.
 Mientras esa regla no exista, cumplir esta norma depende de quien integra.
 
 ## Repetir el análisis local

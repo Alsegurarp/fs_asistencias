@@ -632,6 +632,23 @@ MF1K Android. El despliegue público y la aceptación con sesión real siguen ab
 La [validación de tareas 1 a 6](validacion-tareas-1-a-6.md)
 separa resultados comprobados de decisiones y pruebas manuales pendientes.
 
+## Portal de auditoría: pendientes y sugerencias
+
+Lo que quedó abierto al rehacer el [portal de auditoría](portal-auditoria-php.md)
+(vistas, bitácora, periodos, descargas y pruebas en CI), el 28 de noviembre de 2026.
+
+| Pendiente | Detalle |
+| --- | --- |
+| Ausencias justificadas | Vacaciones e incapacidades salen como falta. Ver «Ausencias» en [Esperan una decisión](#esperan-una-decisión) |
+| Faltas y retardos oficiales | El portal los calcula de forma provisional (10 minutos de tolerancia, `audit-portal/src/auditoria.php`). Ver «Comparar la jornada con el horario» |
+| RFC y razón social | La empresa sólo tiene nombre. Un auditor de gobierno probablemente los necesite en pantalla y en el encabezado de las descargas; es un cambio de backend y contrato |
+| Un solo correo con el nombre de la empresa | El auditor nuevo recibe un solo correo (activación que termina en la invitación), pero usa la plantilla estándar de Keycloak y no dice qué empresa invita. Requiere un tema de correo para Keycloak |
+| Expediente desde el portal de auditoría | El enlace «Ir al expediente» lleva al portal de Zenit. Falta comprobar de punta a punta que el auditor externo puede entrar ahí, preparar y descargar el expediente |
+| Traducciones duplicadas | Las frases de la bitácora y los nombres de incidencias están en `web/src/auditModel.ts` y en `audit-portal/src/bitacora.php`. Si cambian en uno, cambiarlas en el otro. El portal de Zenit todavía no traduce las acciones `user.audit_*` |
+| Librería del PDF | El portal pasó de dompdf a FPDF 1.8.2 para quitar el tope de renglones. Las versiones 1.8.3 en adelante exigen la extensión `gd`, que el portal no usa; si se quiere actualizar, hay que agregarla a la imagen. FPDF usa Windows-1252: un carácter fuera de él (por ejemplo, un emoji en un motivo) sale aproximado en el PDF; el CSV lo conserva |
+| Teléfono y tableta | El portal se revisó en escritorio. Falta probarlo en pantallas chicas |
+| Salida en el día siguiente al rango | Si el último día del rango tiene un turno que termina después de medianoche, esa salida queda fuera de la consulta y el día se ve sin salida |
+
 ## Modelo de alojamiento aprobado
 
 Gabriel, Roberto Arregui y Alex Segura aprobaron el 19 de octubre de 2026 que
@@ -721,9 +738,9 @@ cambiado sus comportamientos ni se consideran decisiones cerradas.
 | Obligatoriedad de CI | El workflow por cambio ya está integrado. Los cuatro trabajos de las PR #10 y #11 aprobaron; sólo falta decidir protección de `main` y trabajos obligatorios (Q22) |
 | Alcance del supervisor | Cómo se le asignan sus sedes. Hoy ve y atiende lo de toda su empresa |
 | Baja de una persona | Si además revoca su tarjeta y cierra su horario |
-| Comparar la jornada con el horario | Qué cuenta como retardo, falta y salida anticipada |
+| Comparar la jornada con el horario | Qué cuenta como retardo, falta y salida anticipada. Mientras tanto, el [portal de auditoría](portal-auditoria-php.md#consultas-y-descargas) los calcula de forma provisional contra el horario asignado, con 10 minutos de tolerancia, y lo indica en pantalla y en las descargas. Al decidirse, el cálculo debe vivir en el backend y el portal debe usarlo |
 | Tipo de marcaje | Si la persona lo declara, el servidor lo deduce, o las dos cosas como hoy |
-| Ausencias | Cómo tratar vacaciones e incapacidades, para no cerrar en ceros |
+| Ausencias | Cómo tratar vacaciones e incapacidades, para no cerrar en ceros. Hoy Zenit no las registra: en el portal de auditoría esos días aparecen como **Falta**, y así los vería un auditor de gobierno. Hace falta registrar ausencias justificadas (tipo, fechas, documento y quién las autorizó), mostrarlas en jornadas, cierres, exportes y en el portal de auditoría, y no contarlas como faltas |
 | Otra plantilla de exporte | Según lo que pida la nómina del primer cliente |
 | Dónde vive el archivo de un exporte | Hoy en la base, unos minutos; la alternativa es un almacén de objetos |
 | Versión 1.0 del contrato | Completar recorridos reales y decisiones de producto/operación; acordar compatibilidad con los consumidores del contrato 0.13 |

@@ -1,0 +1,13 @@
+https://localhost:9443 {
+	tls internal
+	redir /auditoria /auditoria/
+	handle_path /auditoria/* {
+		reverse_proxy audit-nginx:8080
+	}
+	handle /realms/* {
+		reverse_proxy simulado:8082
+	}
+	handle {
+		redir * /auditoria/
+	}
+}
