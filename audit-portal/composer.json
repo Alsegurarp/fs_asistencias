@@ -3,6 +3,6 @@
   "require": {
     "php": "^8.4",
     "ext-openssl": "*",
-    "dompdf/dompdf": "^3.1"
+    "setasign/fpdf": "^1.8"
   }
 }

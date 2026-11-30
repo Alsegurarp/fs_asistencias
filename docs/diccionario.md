@@ -193,6 +193,7 @@ significado de los códigos publicados y deja libres los números sin asignar.
 | 722 | Permiso insuficiente o acceso revocado | `forbidden`. Comprueba el rol de quien invita o la vigencia del acceso del auditor. |
 | 730 | Registro no disponible en el portal de auditoría | `not_found` durante una consulta. Comprueba el registro solicitado y su alcance. |
 | 731 | Datos rechazados por el portal de auditoría | Revisa los filtros o campos enviados en la solicitud. |
+| 732 | Consulta con demasiados registros | La consulta del portal de auditoría reúne más de 20,000 registros, por ejemplo un año completo de toda la empresa. Pide acotar el periodo, el empleado o la sede. |
 
 ### Códigos de rechazo de un marcaje
 
