@@ -632,6 +632,28 @@ MF1K Android. El despliegue público y la aceptación con sesión real siguen ab
 La [validación de tareas 1 a 6](validacion-tareas-1-a-6.md)
 separa resultados comprobados de decisiones y pruebas manuales pendientes.
 
+## Prueba desde cero en el ambiente publicado: notas
+
+Recorrido del 2 de diciembre de 2026 en la empresa «Fah» con la cuenta de
+Administración, a pedido de Alexis («una prueba de Zenit desde 0, desde
+asignar una terminal»). Sin cuenta de operación ni SSH, no se pudo dar de
+alta una empresa nueva. Reporte completo para René:
+[qa-ambiente-publicado-2026-12-02.md](qa-ambiente-publicado-2026-12-02.md).
+**Bloqueante:** el servidor no tiene encendidas las tarjetas del piloto (ver
+la primera fila en negritas). Notas sin resolver todavía:
+
+| Nota | Detalle | Dónde |
+| --- | --- | --- |
+| Decir qué falló al iniciar sesión | Sugerencia: en la prueba los intentos fallidos fueron por usar otro correo, no una falla. Hoy Keycloak no distingue si falló el correo o la contraseña. Decidir antes de cambiarlo: separar el mensaje deja saber qué correos tienen cuenta (enumeración). Una opción intermedia es explicar mejor el aviso y enlazar «¿No puedes entrar?» | Tema de acceso de Keycloak (`infra/`) |
+| Columnas de la plantilla CSV poco claras | Los encabezados son nombres internos (`external_id,display_name,employment_start,site_name`) que no dicen qué va en cada columna. Usar los títulos del formulario de alta: «Número de empleado» (`external_id`), «Nombre», «Fecha de ingreso» y «Sede», y que la importación acepte los nuevos y los actuales. Revisar también cómo la abre Excel en español (separador y UTF-8 con BOM) | `web/public/plantilla-empleados.csv`, importación del backend |
+| Nombre del archivo descargado | Usar nombres que digan qué es y cuándo se bajó, por ejemplo `zenit-plantilla-personal.csv` para la plantilla y `zenit-personal-horarios-2026-12-02-0237.csv` para exportes (con fecha y hora). Unificar el criterio en todas las descargas del portal (`files.ts`, `importsModel.ts`, `Attendance.tsx`, `AuditReport.tsx`, `TenantUsage.tsx`). El servidor manda la plantilla como `application/octet-stream`; conviene `text/csv; charset=utf-8` | `web/src`, nginx del portal |
+| Calendario con la paleta de Zenit | Los campos de fecha usan el calendario nativo del navegador, que no toma los colores de la marca. Cambiarlo por un selector propio con la paleta | `PersonnelForms.tsx`, `EmployeeSheet.tsx`, `IncidentSheet.tsx`, `AuditReport.tsx` |
+| **La terminal no ofrece «Preparar tarjetas»** | El teléfono (Samsung SM-S928B, app compilada el 2 de diciembre) quedó vinculado como terminal de «Fah», pero la sesión que entrega el servidor no trae `pilotCards`: la app oculta la sección (`OperationalScreen.kt`, condición `state.pilotCards`) y cada tarjeta acercada sale «Rechazado: La tarjeta no está registrada». El servidor sólo manda `pilotCards` si `CAPTURE_PILOT_CARDS=true` y `pilot_card_key` tiene la clave (`PilotCards.kt`, `enabled`). El 16 de noviembre sí funcionaba. Revisar con SSH `demo.sh estado` o el archivo `ZENIT_SECRETOS/pilot_card_key` y el `.env` vivo; si la clave se perdió, reinstalarla invalida las tarjetas ya preparadas | Servidor (quien despliega) |
+| La única tarjeta de «Fah» es manual | `T-010` se dio de alta con «Registrar tarjeta» (huella manual), que no corresponde a una tarjeta física: acercar una MIFARE real no la reconoce. Explicar en el portal que «Registrar tarjeta» es para huellas conocidas y que las físicas se preparan en la terminal | `web/src/Cards.tsx` |
+| Error de JavaScript con el atajo de «+ Crear» | `event.key.toLowerCase()` falla cuando Chrome manda un evento de teclado sin tecla (autocompletar). No rompe la pantalla; usar `event.key?.toLowerCase()` | `web/src/TopBar.tsx:206` |
+| Hora de los recibos distinta a la del teléfono | Los recibos dicen 04:03 cuando el teléfono marcaba 03:03: la empresa está en hora de Cancún y el teléfono en la del Centro. Es correcto, pero confunde; conviene indicar la zona en el recibo | App Android |
+| Invitación de auditoría sin correo | Invitar a un auditor con «enviar» respondió 503 `audit-mail-unavailable` (Error 710), correlación `48f9d1db-8edd-475d-8fb8-2df133735bfc`. Depende del correo de identidad (Brevo), ya pendiente arriba | Servidor |
+
 ## Portal de auditoría: pendientes y sugerencias
 
 Lo que quedó abierto al rehacer el [portal de auditoría](portal-auditoria-php.md)
