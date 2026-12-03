@@ -12,10 +12,10 @@ FROM scratch AS base
 COPY --from=system /mnt/rootfs/ /
 
 FROM base AS java-amd64
-ADD --checksum=sha256:d430d3f9e91435d2d58d366b1dabf14b23fcf8629ed4b041757c1be444055946 https://download.oracle.com/java/25/archive/jdk-25.0.5.0.2_linux-x64_bin.tar.gz /tmp/java.tar.gz
+ADD --checksum=sha256:3d40d69461200594380ac84c17be6224539022028730cffe043ac70c41ffd1d5 https://download.oracle.com/java/25/archive/jdk-25.0.5.1_linux-x64_bin.tar.gz /tmp/java.tar.gz
 
 FROM base AS java-arm64
-ADD --checksum=sha256:070ae2ee07120a5b0dafac4d40f68eec356f2c1707fba940676f0b358ca269c2 https://download.oracle.com/java/25/archive/jdk-25.0.5.0.2_linux-aarch64_bin.tar.gz /tmp/java.tar.gz
+ADD --checksum=sha256:2c30d5fe69796452732d32e746c5f4b4031e4991e2be9a3313f76e51fe5196ee https://download.oracle.com/java/25/archive/jdk-25.0.5.1_linux-aarch64_bin.tar.gz /tmp/java.tar.gz
 
 FROM java-${TARGETARCH} AS java
 RUN mkdir /opt/java && tar -xzf /tmp/java.tar.gz -C /opt/java --strip-components=1
@@ -23,7 +23,9 @@ RUN mkdir /opt/java && tar -xzf /tmp/java.tar.gz -C /opt/java --strip-components
 FROM quay.io/keycloak/keycloak:26.8.1@sha256:79c623a22abacf3fe6c00a5fb30f5b7843d717b234033b80995891c06116d244 AS keycloak
 # GHSA-xxph-c9ww-hj94: retirar el reemplazo cuando Keycloak incluya Guava >=33.7.2.
 # Se conserva el nombre referenciado por Quarkus; los metadatos del JAR declaran 33.7.2-jre.
-ADD --chown=1000:0 --chmod=0644 --checksum=sha256:b530942257fb935f8b2cfaa5f8eb5bd59c555fd8e8d01b8ce98912e077ea606c https://repo.maven.apache.org/maven2/com/google/guava/guava/33.7.2-jre/guava-33.7.2-jre.jar /opt/keycloak/lib/lib/main/com.google.guava.guava-33.6.0-jre.jar
+# Se descarga del espejo oficial de Maven Central en Google Cloud: repo.maven.apache.org
+# responde 429 a los runners de GitHub y el checksum fijo garantiza el mismo archivo.
+ADD --chown=1000:0 --chmod=0644 --checksum=sha256:b530942257fb935f8b2cfaa5f8eb5bd59c555fd8e8d01b8ce98912e077ea606c https://maven-central.storage-download.googleapis.com/maven2/com/google/guava/guava/33.7.2-jre/guava-33.7.2-jre.jar /opt/keycloak/lib/lib/main/com.google.guava.guava-33.6.0-jre.jar
 
 FROM base AS runtime
 ENV JAVA_HOME=/opt/java \
