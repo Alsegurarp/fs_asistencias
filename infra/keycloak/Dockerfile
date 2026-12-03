@@ -12,10 +12,10 @@ FROM scratch AS base
 COPY --from=system /mnt/rootfs/ /
 
 FROM base AS java-amd64
-ADD --checksum=sha256:d430d3f9e91435d2d58d366b1dabf14b23fcf8629ed4b041757c1be444055946 https://download.oracle.com/java/25/archive/jdk-25.0.5.0.2_linux-x64_bin.tar.gz /tmp/java.tar.gz
+ADD --checksum=sha256:3d40d69461200594380ac84c17be6224539022028730cffe043ac70c41ffd1d5 https://download.oracle.com/java/25/archive/jdk-25.0.5.1_linux-x64_bin.tar.gz /tmp/java.tar.gz
 
 FROM base AS java-arm64
-ADD --checksum=sha256:070ae2ee07120a5b0dafac4d40f68eec356f2c1707fba940676f0b358ca269c2 https://download.oracle.com/java/25/archive/jdk-25.0.5.0.2_linux-aarch64_bin.tar.gz /tmp/java.tar.gz
+ADD --checksum=sha256:2c30d5fe69796452732d32e746c5f4b4031e4991e2be9a3313f76e51fe5196ee https://download.oracle.com/java/25/archive/jdk-25.0.5.1_linux-aarch64_bin.tar.gz /tmp/java.tar.gz
 
 FROM java-${TARGETARCH} AS java
 RUN mkdir /opt/java && tar -xzf /tmp/java.tar.gz -C /opt/java --strip-components=1
