@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 import mx.fastsolution.zenit.mobile.data.AttendanceRepository
 import mx.fastsolution.zenit.mobile.data.AttendanceSyncWorker
 import mx.fastsolution.zenit.mobile.data.CaptureApiException
+import mx.fastsolution.zenit.mobile.data.PreparedCard
 import mx.fastsolution.zenit.mobile.capture.BreakPolicySchedule
 
 data class CaptureUiState(
@@ -43,6 +44,8 @@ data class CaptureUiState(
     val pilotCards: Boolean = false,
     /** La siguiente tarjeta que se acerque se prepara en lugar de marcar. */
     val preparingCard: Boolean = false,
+    /** La última tarjeta preparada en esta terminal, para abrir su asignación. */
+    val preparedCard: PreparedCard? = null,
 )
 
 class AttendanceViewModel(application: Application) : AndroidViewModel(application) {
@@ -133,7 +136,8 @@ class AttendanceViewModel(application: Application) : AndroidViewModel(applicati
 
     fun preparingCard(on: Boolean) {
         if (captureState.value.isCapturing) return
-        captureState.value = captureState.value.copy(preparingCard = on, message = if (on) "Aproxime la tarjeta que va a preparar." else "")
+        captureState.value = captureState.value.copy(preparingCard = on, message = if (on) "Aproxime la tarjeta que va a preparar." else "",
+            preparedCard = if (on) null else captureState.value.preparedCard)
     }
 
     /** La última tarjeta leída y cuándo: al sostenerla, Android la vuelve a detectar. */
@@ -152,8 +156,8 @@ class AttendanceViewModel(application: Application) : AndroidViewModel(applicati
         lastTag = id to elapsed
         if (captureState.value.preparingCard) {
             perform {
-                repository.prepareCard(tag)
-                captureState.value = captureState.value.copy(preparingCard = false)
+                val prepared = repository.prepareCard(tag)
+                captureState.value = captureState.value.copy(preparingCard = false, preparedCard = prepared)
             }
             return
         }
