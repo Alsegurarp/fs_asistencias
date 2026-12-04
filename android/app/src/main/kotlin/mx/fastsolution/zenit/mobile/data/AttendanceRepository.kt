@@ -117,7 +117,11 @@ class AttendanceRepository(private val context: Context) {
             validateSession(session)
             registration.put("session", session).put("nextSequence", 1)
             store.saveRegistration(registration)
-            store.saveNotice("Sesión renovada. Aproxime una tarjeta NFC al lector.")
+            store.saveNotice(if (registration.optString("mode") == "terminal" && session.optJSONObject("pilotCards") == null) {
+                "Sesión renovada, pero el servidor no tiene activadas las tarjetas: no se pueden preparar. Avise a quien administra el servidor."
+            } else {
+                "Sesión renovada. Aproxime una tarjeta NFC al lector."
+            })
         }
     }
 
@@ -156,9 +160,9 @@ class AttendanceRepository(private val context: Context) {
     /**
      * Prepara una tarjeta en la terminal: el servidor firma un código para su
      * identificador, se escribe, se relee y se da de alta en inventario.
-     * Devuelve la etiqueta con la que se asigna en el portal.
+     * Devuelve la tarjeta registrada, para asignarla en el portal.
      */
-    suspend fun prepareCard(tag: Tag): String = withContext(Dispatchers.IO) {
+    suspend fun prepareCard(tag: Tag): PreparedCard = withContext(Dispatchers.IO) {
         lock.withLock {
             val registration = requireRegistration()
             check(registration.getString("mode") == "terminal") { "Sólo una terminal prepara tarjetas." }
@@ -177,9 +181,9 @@ class AttendanceRepository(private val context: Context) {
                 val registered = api.post("/device-cards", JSONObject().put("uid", uid).put("keyVersion", existing.keyVersion)
                     .put("token", PilotCardFormat.hex(existing.token)).put("signature", PilotCardFormat.base64Url(existing.signature)),
                     signer(registration).assertion(registration))
-                val label = registered.getString("label")
-                store.saveNotice("Esta tarjeta ya estaba preparada: $label. No se reescribió.")
-                return@withLock label
+                val prepared = PreparedCard.of(registered, registration.getString("baseUrl"))
+                store.saveNotice("Esta tarjeta ya estaba preparada: ${prepared.label}. No se reescribió.")
+                return@withLock prepared
             }
             val issued = api.post("/device-cards/credentials", JSONObject().put("uid", uid), signer(registration).assertion(registration))
             check(issued.getString("uid") == uid && issued.getInt("keyVersion") == config.keyVersion) { "El servidor firmó otra tarjeta. Vuelva a intentarlo." }
@@ -194,9 +198,9 @@ class AttendanceRepository(private val context: Context) {
             } finally { runCatching { card.close() } }
             val registered = api.post("/device-cards", JSONObject().put("uid", uid).put("keyVersion", config.keyVersion)
                 .put("token", issued.getString("token")).put("signature", issued.getString("signature")), signer(registration).assertion(registration))
-            val label = registered.getString("label")
-            store.saveNotice("Tarjeta $label preparada y en inventario. Escriba la etiqueta en la tarjeta y asígnela en el portal.")
-            label
+            val prepared = PreparedCard.of(registered, registration.getString("baseUrl"))
+            store.saveNotice("Tarjeta ${prepared.label} preparada y en inventario. Escriba la etiqueta en la tarjeta y asígnela a una persona.")
+            prepared
         }
     }
 
@@ -357,3 +361,9 @@ class AttendanceRepository(private val context: Context) {
     }
 }
 
+/** Tarjeta que la terminal acaba de dar de alta en inventario. */
+data class PreparedCard(val id: String, val label: String, val baseUrl: String) {
+    companion object {
+        fun of(registered: JSONObject, baseUrl: String) = PreparedCard(registered.getString("id"), registered.getString("label"), baseUrl)
+    }
+}

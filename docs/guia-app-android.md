@@ -722,7 +722,20 @@ identificador de la tarjeta, la versión de la clave y el código. Por eso:
    sectores 3 a 8, relee y comprueba. Sólo entonces da de alta la tarjeta en
    inventario (`POST /device-cards`).
 3. La app muestra la etiqueta `ZC-XXXXXXXX`. Escribirla en la tarjeta con
-   marcador y, en el portal, asignarla a la persona (Tarjetas).
+   marcador.
+4. Asignarla a la persona con «Asignar ZC-XXXXXXXX a una persona», en la
+   misma pantalla, o después en el portal (Tarjetas). El botón abre en la
+   terminal el detalle de esa tarjeta del portal; RH o Administración inicia
+   sesión con su cuenta y segundo factor, y asigna. La asignación queda a
+   nombre de esa persona en la bitácora, no del dispositivo.
+
+La terminal no asigna por sí misma, a propósito: entra al servidor con la
+clave del dispositivo, no con una cuenta, y se queda sola en la sede. Si
+pudiera asignar, cualquiera ligaría una tarjeta a otra persona, y la terminal
+tendría que guardar el padrón. Por eso la pantalla de asignación sólo navega
+dentro del servidor vinculado (en local, el portal en el puerto 8081 y el
+inicio de sesión en el 8082, con sus túneles `adb reverse`), borra la sesión
+del portal al abrirse y al cerrarse, y se cierra sola tras 5 minutos sin uso.
 
 Si se retira antes de terminar, no se informa éxito: se vuelve a preparar.
 Una tarjeta que ya tiene una credencial válida no se reescribe, porque
@@ -747,6 +760,14 @@ titular, como con cualquier tarjeta.
    escritas: se respalda con los demás secretos.
 3. Encender `CAPTURE_PILOT_CARDS=true` y reiniciar el backend. Los
    dispositivos reciben la configuración al renovar la sesión.
+
+Si una terminal no puede preparar tarjetas, la sección «Preparar tarjetas»
+lo dice y ofrece «Actualizar configuración», que renueva la sesión aunque siga
+vigente (antes hay que enviar los pendientes). Si después sigue sin
+configuración, el servidor tiene el piloto apagado: el backend lo avisa al
+arrancar con `CAPTURE_PILOT_CARDS=true pero el secreto pilot_card_key está
+vacío o ausente`. Un secreto de 0 bytes es el que crea `secrets-init`; hay
+que escribir la clave (ver 1 de diciembre de 2026 en la bitácora).
 
 En el ambiente publicado la clave se instaló el 13 de noviembre con
 `bash deploy/servidor/demo/demo.sh preparar` (sólo si el servidor no tenía

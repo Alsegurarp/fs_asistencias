@@ -33,6 +33,11 @@
             </intent-filter>
         </activity>
         <activity android:name=".MainActivity" android:exported="false" />
+        <!-- Girar o mostrar el teclado no la recrea: perdería el inicio de sesión a la mitad. -->
+        <activity
+            android:name=".CardAssignmentActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
+            android:exported="false" />
     </application>
 
 </manifest>

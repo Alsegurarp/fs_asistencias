@@ -6,6 +6,65 @@ de una entrada antigua no sustituyen el [estado vigente](estado-y-pendientes.md)
 ni los avances posteriores. Se preservan los commits, conteos y límites
 originales para no atribuir pruebas de una versión a otra.
 
+## 1 de diciembre de 2026 — «Preparar tarjetas» no aparece en la terminal publicada
+
+Rama `feat/asignar-tarjeta-desde-terminal`. El Samsung SM-S928B, activado
+como terminal de la empresa Fah («Prueba terminal», enrolado 16:47Z, sesión
+abierta 16:50Z, app 0.1.0), no muestra «Preparar tarjetas» en Dispositivo.
+Se confirmó que es terminal: la barra no tiene «Mi semana», que sólo sale en
+un teléfono personal. «Vinculado a la empresa» sale en los dos modos.
+
+La app sólo dibuja la sección si la sesión trae `pilotCards`, y el backend sólo
+lo manda con `CAPTURE_PILOT_CARDS=true` **y** clave en `pilot_card_key`.
+Diagnóstico de sólo lectura en el servidor (agente del servidor):
+
+- Versión desplegada `c355040` (27 de noviembre, 02:43Z); `servidor.env` con
+  `CAPTURE_PILOT_CARDS=true`; `CAPTURE_PILOT_CARD_KEY_VERSION` sin definir (1).
+- En el backend, `/run/secrets/pilot_card_key` pesa **0 bytes**, con fecha del
+  21 de noviembre, 23:26Z: es el archivo vacío que crea `secrets-init`. La
+  clave instalada el 13 de noviembre ya no está. El backend apagó el piloto
+  sin ninguna línea en el registro.
+- La carpeta de secretos del servidor es `root:root 0700`; el usuario `deploy`
+  no la lee.
+
+La copia local en `DEMO_SECRETOS` es otra clave (`kid`
+`zenit-pilot-card-2026-11-24`, SHA-256 `4538dec8…de5a`), generada después
+del vaciado y nunca instalada. Las tarjetas escritas con la clave del 13 de
+noviembre (por ejemplo `ZC-E0D0B451`) quedan inválidas y la app no puede
+reescribirlas, porque sus sectores tienen una clave que ya no existe: se usan
+tarjetas nuevas o de fábrica.
+
+Corrección en el servidor, a cargo del agente del servidor. Subir la clave
+local no se pudo: el 2 de diciembre la subida se detuvo con «falta
+known_hosts en el perfil SSH», porque esta estación no tiene acceso SSH
+(`secrets/hostinger-ssh` sólo trae `config`). Como la clave del 24 de
+noviembre nunca se instaló y no hay tarjetas escritas con ella, se pidió al
+agente generar una clave nueva en el servidor (`kid`
+`zenit-pilot-card-2026-12-02`), instalarla como root con los permisos de los
+demás secretos, guardar un respaldo sólo de root, reiniciar sólo el backend
+y reactivar la terminal. La copia local de `DEMO_SECRETOS` queda obsoleta;
+`demo.sh preparar` no la instalará, porque el servidor conserva la suya.
+Pendiente de confirmar su resultado.
+
+En la misma visita se pidió escribir `operator_emails` con dos cuentas de
+operación individuales (`rene.alexis.segura@gmail.com` y
+`ghmont03@gmail.com`) en lugar de un correo compartido, para saber quién dio
+de alta cada empresa y no compartir el segundo factor. Cada una necesita
+cuenta en el realm `zenit` con el correo verificado; pendiente de confirmar.
+
+Corrección local, para que no vuelva a pasar en silencio:
+
+- Backend (`PilotCardKeys`): aviso en el registro al arrancar si el piloto
+  está encendido y la clave vacía o ausente.
+- App: una terminal siempre muestra «Preparar tarjetas»; sin configuración
+  explica por qué y ofrece «Actualizar configuración», que renueva la sesión
+  aunque siga vigente. Antes no había forma de pedirla sin esperar a que la
+  sesión venciera. Si tras renovar sigue sin configuración, la app lo dice.
+
+Queda abierto: por qué la clave se vació el 21 de noviembre, y que los
+secretos del servidor no tienen respaldo fuera de él (`respaldo.sh` no los
+incluye).
+
 ## 24 de noviembre de 2026 — Portal de auditoría preparado para publicar
 
 El commit `805f943` incorpora el portal PHP en `/auditoria/`, las

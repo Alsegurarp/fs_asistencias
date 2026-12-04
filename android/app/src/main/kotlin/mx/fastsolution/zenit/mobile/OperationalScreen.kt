@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import mx.fastsolution.zenit.mobile.data.PreparedCard
 
 @Composable
 internal fun OperationalScreen(
@@ -35,6 +36,7 @@ internal fun OperationalScreen(
     onSelectType: (String?) -> Unit,
     onOpenPresentation: () -> Unit,
     onPrepareCard: (Boolean) -> Unit = {},
+    onAssignCard: (PreparedCard) -> Unit = {},
 ) {
     var registering by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = registering) { registering = false }
@@ -219,9 +221,16 @@ internal fun OperationalScreen(
                                     if (!state.sessionUsable && state.pendingCount > 0) Text("Envíe los registros pendientes desde Actividad antes de renovar la sesión.", style = MaterialTheme.typography.bodySmall)
                                 }
                             }
-                            if (state.registered && !state.personal && state.pilotCards) SectionCard("Preparar tarjetas",
-                                "Escribe en la tarjeta un código firmado por el servidor, sin datos de la persona, y la deja en inventario para asignarla en el portal.") {
-                                if (state.preparingCard) {
+                            if (state.registered && !state.personal) SectionCard("Preparar tarjetas",
+                                "Escribe en la tarjeta un código firmado por el servidor, sin datos de la persona, y la deja en inventario para asignarla a una persona.") {
+                                if (!state.pilotCards) {
+                                    // La configuración llega en la sesión: sin ella no se esconde la sección, se explica.
+                                    Text("Esta terminal no tiene la configuración de tarjetas. Si el servidor ya las activó, actualice la configuración; si no aparece, pida a quien administra el servidor que revise la clave de las tarjetas.",
+                                        style = MaterialTheme.typography.bodySmall)
+                                    OutlinedButton(onRenewSession, enabled = !state.isCapturing && state.pendingCount == 0,
+                                        modifier = Modifier.fillMaxWidth()) { Text("Actualizar configuración") }
+                                    if (state.pendingCount > 0) Text("Envíe los registros pendientes desde Actividad antes de actualizar.", style = MaterialTheme.typography.bodySmall)
+                                } else if (state.preparingCard) {
                                     Text("Aproxime la tarjeta nueva y manténgala inmóvil hasta que termine.", style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.primary)
                                     if (state.isCapturing) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -231,6 +240,14 @@ internal fun OperationalScreen(
                                         modifier = Modifier.fillMaxWidth()) { Text("Preparar una tarjeta") }
                                 }
                                 if (state.message.isNotBlank() && !state.isCapturing) Text(state.message, style = MaterialTheme.typography.bodySmall)
+                                val prepared = state.preparedCard
+                                if (prepared != null && !state.preparingCard && !state.isCapturing) {
+                                    OutlinedButton(onClick = { onAssignCard(prepared) }, modifier = Modifier.fillMaxWidth()) {
+                                        Text("Asignar ${prepared.label} a una persona")
+                                    }
+                                    Text("Lo hace RH o Administración con su cuenta. La sesión se cierra al terminar.",
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                             if (state.registered) ExpandablePanel("Opciones del teléfono", "Conexión y cambio de vinculación") {
                                 Text("Servidor: ${state.serverUrl}", style = MaterialTheme.typography.bodySmall)

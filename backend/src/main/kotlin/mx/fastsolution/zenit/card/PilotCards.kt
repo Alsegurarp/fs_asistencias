@@ -8,6 +8,7 @@ import mx.fastsolution.zenit.audit.AuditLog
 import mx.fastsolution.zenit.capture.CaptureProperties
 import mx.fastsolution.zenit.device.CurrentDevice
 import mx.fastsolution.zenit.tenant.TenantRepository
+import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -82,6 +83,18 @@ class PilotCardKeys(private val capture: CaptureProperties) {
         val parsed = ECKey.parse(it.trim())
         require(parsed.curve == Curve.P_256 && parsed.isPrivate) { "zenit.capture.pilot-card-key debe ser una JWK P-256 privada" }
         parsed
+    }
+
+    init {
+        // Encendido sin clave, el piloto se apaga solo y las terminales dejan de
+        // ver «Preparar tarjetas» sin ningún error: que quede en el registro.
+        // Pasó en el ambiente publicado (1 de diciembre de 2026, secreto de 0 bytes).
+        if (capture.pilotCards && key == null) {
+            LoggerFactory.getLogger(PilotCardKeys::class.java).warn(
+                "CAPTURE_PILOT_CARDS=true pero el secreto pilot_card_key está vacío o ausente: " +
+                    "las tarjetas del piloto quedan apagadas y las sesiones no llevan pilotCards",
+            )
+        }
     }
 
     /** El piloto se acepta sólo si se encendió y hay clave. */
