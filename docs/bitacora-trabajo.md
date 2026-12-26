@@ -6,6 +6,27 @@ de una entrada antigua no sustituyen el [estado vigente](estado-y-pendientes.md)
 ni los avances posteriores. Se preservan los commits, conteos y límites
 originales para no atribuir pruebas de una versión a otra.
 
+## 25 de diciembre de 2026 — El mismo sobre de marcaje enviado varias veces a la vez
+
+Rama `fix/sobre-simultaneo`. En el ambiente publicado, 4 a 8 envíos
+simultáneos del mismo sobre daban un 201 y los demás 500: el servidor
+consultaba la clave, no la encontraba y chocaba con la restricción única al
+insertar. No se perdía ni se duplicaba nada, pero el teléfono veía un error.
+
+- Cada sobre toma primero un candado por su clave, dentro de su transacción
+  y con su misma conexión. Los envíos repetidos esperan y reciben el recibo
+  del primero; con otro contenido, el 409 de siempre. Vale para el envío
+  suelto y para el lote. Cuesta una consulta corta más por sobre.
+- Dos sobres distintos con el mismo consecutivo de la sesión también daban
+  500. Ahora uno se guarda y el otro se rechaza con `session_invalid`, igual
+  que en secuencia.
+
+`CaptureRaceIT` repite cada carrera ocho rondas: con el código anterior
+fallaban cuatro de sus cinco pruebas, con respuestas 500; con el cambio pasan
+todas. Suite de integración completa: 148 pruebas en verde. El contrato y la
+base no cambian. Falta desplegarlo y repetir la medición en el ambiente
+publicado.
+
 ## 1 de diciembre de 2026 — «Preparar tarjetas» no aparece en la terminal publicada
 
 Rama `feat/asignar-tarjeta-desde-terminal`. El Samsung SM-S928B, activado

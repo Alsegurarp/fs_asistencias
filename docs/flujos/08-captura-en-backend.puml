@@ -6,7 +6,8 @@ start
 :Autenticar aserción del dispositivo\ny comprobar dispositivo/empresa activos;
 :Aplicar cuota de dispositivo y validar petición;
 :CaptureProcessor: transacción independiente por sobre;
-:Leer JWS; comprobar kid, firma y carga estricta;
+:Leer JWS; candado por clave de idempotencia\n(los envíos simultáneos del mismo sobre esperan);
+:Comprobar kid, firma y carga estricta;
 if (¿Formato o firma inválidos?) then (sí)
   :Recibo rejected: payload_invalid / signature_invalid;\nattendance_rejection si hay clave interpretable;
   stop
