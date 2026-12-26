@@ -215,8 +215,19 @@ class SecurityConfig {
     }
 }
 
-private val AUDIT_PORTAL_READS = setOf("/api/v1/me", "/api/v1/attendance-events", "/api/v1/me/dossier-permission")
-private val AUDIT_PORTAL_DETAILS = Regex("/api/v1/(employees/[0-9a-fA-F-]{36}/attendance|incidents/[0-9a-fA-F-]{36})")
+/**
+ * Lo único que se puede leer con un token del portal de auditoría, además de
+ * aceptar la invitación. Son las consultas que hacen sus vistas; una consulta
+ * nueva en `audit-portal/` se agrega aquí y en `AccessAndAuditIT`. El rol y la
+ * empresa se comprueban después, igual que con cualquier otra credencial.
+ */
+private val AUDIT_PORTAL_READS = setOf(
+    "/api/v1/me", "/api/v1/me/dossier-permission", "/api/v1/tenant",
+    "/api/v1/employees", "/api/v1/sites", "/api/v1/schedules",
+    "/api/v1/attendance-events", "/api/v1/attendance/weeks", "/api/v1/incidents", "/api/v1/audit-log",
+)
+private val AUDIT_PORTAL_DETAILS =
+    Regex("/api/v1/(employees/[0-9a-fA-F-]{36}/(attendance|schedule-assignments)|incidents/[0-9a-fA-F-]{36})")
 
 /** Vigencia, emisor, audiencia y sujeto: los cuatro deben cumplirse. */
 fun identityTokenValidator(identity: IdentityProperties): OAuth2TokenValidator<Jwt> =

@@ -6,6 +6,31 @@ de una entrada antigua no sustituyen el [estado vigente](estado-y-pendientes.md)
 ni los avances posteriores. Se preservan los commits, conteos y límites
 originales para no atribuir pruebas de una versión a otra.
 
+## 26 de diciembre de 2026 — El portal de auditoría vuelve a abrir contra el backend real
+
+Rama `fix/portal-auditoria-lecturas`. Con `9c26eac` publicado, quien audita
+iniciaba sesión y el portal lo regresaba al acceso. El portal de la PR #86
+consulta empresa, padrón, sedes, horarios, semanas, incidencias, bitácora y
+asignaciones de horario, pero `SecurityConfig` sólo aceptaba su token en las
+rutas anteriores y respondía 401 a las demás. Las pruebas del portal usan un
+backend simulado que contesta a todo, y por eso pasaban.
+
+- Se abren al token del portal esas ocho lecturas, todas ya permitidas al
+  rol de auditoría. Las demás rutas y toda escritura siguen en 401; sin el rol
+  o con el acceso revocado, 403.
+- `AccessAndAuditIT` pide cada consulta de las vistas con el token del portal
+  y comprueba lo que debe seguir cerrado. Sustituye la comprobación que exigía
+  401 en la bitácora, anterior a esa vista.
+- `portal.test.mjs` compara las consultas escritas en el PHP con la lista de
+  `SecurityConfig`: una consulta nueva sin abrir hace fallar el CI.
+
+Se recorrió el portal real contra el backend y PostgreSQL reales, con dos
+empresas ficticias y una identidad de prueba que firma los tokens: seis
+listados con su CSV y PDF, los dos detalles, el aislamiento entre empresas y
+el rechazo a quien administra sin auditar. Suite de integración completa:
+153 pruebas en verde. El contrato y la base no cambian. Falta desplegarlo y
+repetir el recorrido en el ambiente publicado, con Keycloak y segundo factor.
+
 ## 25 de diciembre de 2026 — El mismo sobre de marcaje enviado varias veces a la vez
 
 Rama `fix/sobre-simultaneo`. En el ambiente publicado, 4 a 8 envíos

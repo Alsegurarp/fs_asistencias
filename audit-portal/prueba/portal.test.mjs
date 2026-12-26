@@ -3,6 +3,7 @@
 //      NODE_TLS_REJECT_UNAUTHORIZED=0 node --test audit-portal/prueba/portal.test.mjs
 // El certificado es el local de Caddy; por eso se acepta sin verificar sólo en esta prueba.
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { before, test } from 'node:test'
 
 const BASE = process.env.PORTAL_AUDITORIA_URL || 'https://localhost:9443/auditoria/'
@@ -60,6 +61,24 @@ before(async () => {
   assert.doesNotMatch(html, /Registro de marcajes/, 'Sin empresa elegida no se consulta nada')
   const elegida = await pagina(`?action=empresa&id=${MANUFACTURAS}`)
   assert.match(elegida.html, /<h1>Registro de marcajes<\/h1>/, 'Elegir la empresa lleva al registro de marcajes')
+})
+
+// El simulador responde a todo; el backend real sólo abre una lista de lecturas al token de este portal.
+// Una consulta nueva sin abrir allá devuelve 401 y saca a quien audita de su sesión.
+test('el backend real abre cada consulta que hace el portal', () => {
+  const raiz = new URL('../../', import.meta.url)
+  const leer = ruta => readFileSync(new URL(ruta, raiz), 'utf8')
+  const seguridad = leer('backend/src/main/kotlin/mx/fastsolution/zenit/security/SecurityConfig.kt')
+  const abiertas = new Set([...seguridad.match(/AUDIT_PORTAL_READS = setOf\(([\s\S]*?)\n\)/)[1].matchAll(/"([^"]+)"/g)].map(m => m[1]))
+  const detalles = new RegExp(`^(?:${seguridad.match(/AUDIT_PORTAL_DETAILS =\s*Regex\("([^"]+)"\)/)[1]})$`)
+  const fuentes = ['audit-portal/public/index.php',
+    ...readdirSync(new URL('audit-portal/src/', raiz)).filter(f => f.endsWith('.php')).map(f => `audit-portal/src/${f}`)].map(leer).join('\n')
+  const rutas = [...fuentes.matchAll(/\bapi(?:Todo)?\((['"]\/.*)/g)].map(([, resto]) => '/api/v1' + resto
+    .replace(/' \. identifier\((?:[^()]|\([^()]*\))*\)(?: \. ')?/g, MANUFACTURAS).replace(/\$id\b/g, MANUFACTURAS)
+    .match(/^['"]([\w/-]+)/)[1])
+  assert.ok(rutas.length >= 15, `Sólo se reconocieron ${rutas.length} consultas en el código del portal`)
+  const cerradas = rutas.filter(r => r !== '/api/v1/audit-invitations/accept' && !abiertas.has(r) && !detalles.test(r))
+  assert.deepEqual(cerradas, [], 'Falta abrirlas en SecurityConfig.kt')
 })
 
 test('quien audita varias empresas cambia de una a otra y nunca entra a una ajena', async () => {
