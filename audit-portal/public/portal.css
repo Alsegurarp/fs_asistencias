@@ -134,6 +134,24 @@ h2 { margin: 28px 0 10px; font-size: 16px; font-weight: 700; }
     linear-gradient(90deg, #2C66D0 0%, #2257BB 50%, #1B4596 100%);
 }
 .cuenta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+
+/* ---------- Elegir empresa (quien audita varias) */
+
+.empresas { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; max-width: 560px; }
+.empresa-opcion {
+  display: block;
+  padding: 16px 20px;
+  border: 1px solid var(--linea);
+  border-radius: 12px;
+  background: #FFFFFF;
+  box-shadow: var(--sombra);
+  color: var(--tinta);
+  font-weight: 600;
+  text-decoration: none;
+}
+.empresa-opcion:hover { background: var(--hover); border-color: var(--campo); }
+.empresa-opcion:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+.empresa-opcion[aria-current="true"] { border-color: var(--enlace); background: var(--seleccion); }
 .cuenta form { margin: 0; }
 .empresa { font-weight: 700; }
 .persona { opacity: 0.85; }

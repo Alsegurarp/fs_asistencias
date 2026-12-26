@@ -67,32 +67,34 @@ class AuditInvitations(
         if (!users.issueAuditInvitation(tenantId, id, hash(token), expiration)) throw Problems.notFound()
         identity.prepare(user.email, user.displayName)
         val url = "${portalUrl.trimEnd('/')}/#invitacion=$token"
-        if (send) sendMail(user, tenant.name, url)
+        if (send) sendMail(user, AuditInvitationEmail.of(tenant.name, user.displayName.ifBlank { user.email }, url, expiration, tenant.timeZone))
         audit.record(tenantId, admin, "user.audit_invitation_issued", "user", id, mapOf("emailSent" to send.toString()))
         return AuditInvitationView(url, expiration.toInstant().toString(), send)
     }
 
     @Transactional
-    fun accept(person: CurrentPerson, token: String): Map<String, Boolean> {
+    fun accept(person: CurrentPerson, token: String): Map<String, Any> {
         val email = person.auditPortalVerifiedEmail ?: throw Problems.forbidden()
-        if (!TOKEN.matches(token) || person.tenantId != null) throw Problems.notFound()
+        // Quien ya audita otra empresa puede aceptar una invitación de una empresa más.
+        if (!TOKEN.matches(token) || (person.tenantId != null && person.tenantId !in person.auditTenantIds)) {
+            throw Problems.notFound()
+        }
         val linked = users.acceptAuditInvitation(email, person.subject, hash(token)) ?: throw Problems.notFound()
         val auditor = person.copy(tenantId = linked.tenantId, userId = linked.id)
         if (linked.externalAuditor) dossiers.grantExternal(auditor, linked)
         audit.record(linked.tenantId, auditor,
             "user.audit_invitation_accepted", "user", linked.id)
-        return mapOf("accepted" to true)
+        // La empresa que se acaba de aceptar, para que el portal la abra.
+        return mapOf("accepted" to true, "tenantId" to linked.tenantId.toString())
     }
 
-    private fun sendMail(user: UserRow, company: String, url: String) {
-        val greeting = user.displayName.ifBlank { user.email }
+    private fun sendMail(user: UserRow, email: AuditInvitationEmail) {
         val payload = mapOf(
             "sender" to mapOf("email" to sender, "name" to "Zenit"),
             "to" to listOf(mapOf("email" to user.email)),
-            "subject" to "$company te invitó a su portal de auditoría en Zenit",
-            "textContent" to "Hola, $greeting.\n\n$company te invitó a consultar sus registros de auditoría en Zenit. " +
-                "Tu acceso es individual y de solo lectura. Si es tu primera vez en Zenit, primero completa el correo de activación de tu cuenta.\n\n" +
-                "Acepta la invitación: $url",
+            "subject" to email.subject,
+            "htmlContent" to email.html,
+            "textContent" to email.text,
         )
         try {
             val request = HttpRequest.newBuilder(URI.create("https://api.brevo.com/v3/smtp/email"))
@@ -134,6 +136,6 @@ class AuditInvitationController(private val invitations: AuditInvitations) {
         invitations.issue(admin, userId, send)
 
     @PostMapping("/api/v1/audit-invitations/accept")
-    fun accept(@AuthenticationPrincipal person: CurrentPerson, @RequestBody request: AcceptAuditInvitation): Map<String, Boolean> =
+    fun accept(@AuthenticationPrincipal person: CurrentPerson, @RequestBody request: AcceptAuditInvitation): Map<String, Any> =
         invitations.accept(person, request.token)
 }

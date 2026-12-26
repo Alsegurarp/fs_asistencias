@@ -277,15 +277,27 @@ function semana(empleadoId, dia) {
   }
 }
 
+const EMPRESAS = [
+  { id: 'e0000000-0000-4000-8000-000000000001', name: 'Manufacturas Demo, S.A. de C.V.' },
+  { id: 'e0000000-0000-4000-8000-000000000002', name: 'Constructora Norte' },
+]
+
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://backend')
   const ruta = url.pathname.replace(/^\/api\/v1/, '')
   const q = url.searchParams
-  const empresa = 'Manufacturas Demo, S.A. de C.V.'
-  if (ruta === '/me') return json(res, 200, { access: 'active', roles: ['auditor'], displayName: 'Lic. Andrea Salinas (auditoría externa)', tenant: { name: empresa, timeZone: ZONA } })
+  // La auditora revisa dos empresas; como el backend, sin «Zenit-Tenant» no entra a ninguna.
+  const elegida = EMPRESAS.find(e => e.id === req.headers['zenit-tenant'])
+  const persona = 'Lic. Andrea Salinas (auditoría externa)'
+  const auditTenants = EMPRESAS.map(({ id, name }) => ({ id, name }))
+  if (ruta === '/me') return json(res, 200, elegida
+    ? { access: 'active', roles: ['auditor'], displayName: persona, tenant: { id: elegida.id, name: elegida.name, timeZone: ZONA }, auditTenants }
+    : { access: 'none', roles: [], displayName: persona, tenant: null, auditTenants })
+  if (ruta === '/audit-invitations/accept') return json(res, 200, { accepted: true, tenantId: EMPRESAS[0].id })
+  if (!elegida) return json(res, 403, { code: 'forbidden' })
+  const empresa = elegida.name
   if (ruta === '/tenant') return json(res, 200, { name: empresa, timeZone: ZONA, weekStartsOn: 'monday', createdAt: ALTA })
   if (ruta === '/me/dossier-permission') return json(res, 200, { enabled: true })
-  if (ruta === '/audit-invitations/accept') return json(res, 200, { accepted: true })
   if (ruta === '/employees') return json(res, 200, pagina(empleados.map(({ perfil, ...e }) => e), q))
   if (ruta === '/sites') return json(res, 200, pagina(sedes, q))
   if (ruta === '/schedules') return json(res, 200, pagina(horarios, q))

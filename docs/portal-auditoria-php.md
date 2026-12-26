@@ -21,6 +21,16 @@ cada uno tendrá su propia cuenta con el mismo alcance.
   se concede también el expediente empresarial, con la verificación
   adicional de Zenit para descargarlo. Revocar el acceso retira ambos
   permisos. Una nueva auditoría requiere otra invitación.
+- **Varias empresas con una cuenta.** Un despacho o un auditor de gobierno
+  puede auditar varias empresas con el mismo correo: cada empresa lo invita
+  como **Auditor externo** y él acepta cada invitación con la misma cuenta.
+  Con más de una, al entrar elige la empresa y la puede cambiar con
+  **Cambiar empresa**. Consulta una a la vez: nunca se mezclan datos de dos
+  empresas en una vista ni en una descarga. Cada empresa revoca sólo su
+  acceso. Sólo la auditoría externa puede repetir el correo; las demás
+  cuentas pertenecen a una sola empresa, y un correo de otra cuenta no se
+  puede invitar como auditoría externa en otra empresa (Error 711). Con
+  varias empresas, el expediente todavía no se ofrece desde este portal.
 - La arquitectura reutiliza el realm de Zenit con un cliente OpenID Connect
   propio para PHP. El envío puede usar Brevo. El remitente definitivo del
   dominio está pendiente de confirmar.
@@ -63,7 +73,8 @@ identificadores, y en la hora de la empresa.
 - **Faltas y retardos.** Zenit todavía no los registra. El portal los calcula
   contra el horario asignado a cada persona, con 10 minutos de tolerancia en
   la entrada, y lo indica en pantalla y en las descargas.
-- **Descargas.** Cada vista se descarga en CSV y PDF. El encabezado lleva la
+- **Descargas.** Cada vista se descarga en CSV y PDF, con nombre de archivo
+  `zenit-<empresa>-<vista>-<periodo>-<AAAA-MM-DD-HHMM>`. El encabezado lleva la
   empresa auditada, el periodo, los filtros, la zona horaria, la fecha y hora
   de descarga, quién descargó y el total de registros. El CSV abre con acentos
   en Excel. El PDF se genera con FPDF, renglón por renglón: no tiene tope de

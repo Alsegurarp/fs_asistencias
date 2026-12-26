@@ -7,6 +7,8 @@ import { before, test } from 'node:test'
 
 const BASE = process.env.PORTAL_AUDITORIA_URL || 'https://localhost:9443/auditoria/'
 const cookies = new Map()
+const MANUFACTURAS = 'e0000000-0000-4000-8000-000000000001'
+const CONSTRUCTORA = 'e0000000-0000-4000-8000-000000000002'
 
 /** Una petición del navegador: guarda cookies y sigue redirecciones como lo haría él (POST → GET). */
 async function pedir(ruta, { metodo = 'GET', cuerpo } = {}) {
@@ -50,8 +52,30 @@ before(async () => {
     try { if ((await fetch(BASE)).status < 500) break } catch {}
     await new Promise(r => setTimeout(r, 1000))
   }
+  // La auditora revisa dos empresas: al entrar elige una.
   const { html } = await pagina('?action=login')
-  assert.match(html, /<h1>Registro de marcajes<\/h1>/, 'Iniciar sesión lleva al registro de marcajes')
+  assert.match(html, /<h1>Elige la empresa<\/h1>/, 'Con varias empresas, iniciar sesión pide elegir una')
+  assert.match(html, /Manufacturas Demo, S\.A\. de C\.V\./)
+  assert.match(html, /Constructora Norte/)
+  assert.doesNotMatch(html, /Registro de marcajes/, 'Sin empresa elegida no se consulta nada')
+  const elegida = await pagina(`?action=empresa&id=${MANUFACTURAS}`)
+  assert.match(elegida.html, /<h1>Registro de marcajes<\/h1>/, 'Elegir la empresa lleva al registro de marcajes')
+})
+
+test('quien audita varias empresas cambia de una a otra y nunca entra a una ajena', async () => {
+  const otra = await pagina(`?action=empresa&id=${CONSTRUCTORA}`)
+  assert.match(otra.html, /<span class="empresa">Constructora Norte<\/span>/)
+  assert.match(otra.html, /Cambiar empresa/)
+  const csv = await pedir('?vista=marcajes&descargar=csv')
+  assert.match(csv.headers.get('Content-Disposition'), /filename="zenit-constructora-norte-marcajes-/)
+  assert.ok((await csv.text()).includes('Constructora Norte'), 'El CSV dice qué empresa se auditó')
+  const ajena = await pagina('?action=empresa&id=e0000000-0000-4000-8000-0000000000ff')
+  assert.equal(ajena.status, 404)
+  assert.deepEqual(alertas(ajena.html), ['Error 730'])
+  const lista = await pagina('?action=empresas')
+  assert.match(lista.html, /<h1>Elige la empresa<\/h1>/)
+  assert.match(lista.html, new RegExp(`id=${CONSTRUCTORA}" aria-current="true"`), 'Marca la empresa que se consulta')
+  assert.match((await pagina(`?action=empresa&id=${MANUFACTURAS}`)).html, /<span class="empresa">Manufacturas Demo/)
 })
 
 test('cada vista abre en español, con nombres y sin códigos de la API', async () => {
@@ -113,7 +137,9 @@ test('las descargas llevan el encabezado de la auditoría y un año completo cab
   const anterior = mes(-1)
   const csv = await pedir(`?vista=marcajes&from=${anterior}-01&to=${finDeMes(anterior)}&descargar=csv`)
   const contenido = await csv.text()
-  assert.match(csv.headers.get('Content-Disposition'), /marcajes-[a-z]+-\d{4}\.csv/)
+  // Empresa, vista, periodo y momento de la descarga, como las demás descargas de Zenit.
+  assert.match(csv.headers.get('Content-Disposition'),
+    /filename="zenit-manufacturas-demo-s-a-de-c-v-marcajes-[a-z]+-\d{4}-\d{4}-\d{2}-\d{2}-\d{4}\.csv"/)
   for (const campo of ['Empresa auditada', 'Periodo', 'Descargado el', 'Descargado por', 'Total de registros', 'Folio']) {
     assert.ok(contenido.includes(campo), `El CSV trae ${campo}`)
   }

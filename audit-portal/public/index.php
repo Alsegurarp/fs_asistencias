@@ -30,6 +30,8 @@ $iniciaEn = 'monday';
 $altaEmpresa = null;
 $paginado = null;
 $dossierUrl = null;
+$empresas = [];
+$eligiendo = false;
 
 try {
     $action = input('action');
@@ -61,6 +63,24 @@ try {
     }
     if (isset($_SESSION['access_token'])) {
         $me = api('/me');
+        $empresas = array_column($me['auditTenants'] ?? [], 'name', 'id');
+        // Una empresa elegida que ya no se audita (acceso revocado) se olvida.
+        if (isset($_SESSION['empresa']) && !isset($empresas[$_SESSION['empresa']])) {
+            elegirEmpresa(null);
+            $me = api('/me');
+            $empresas = array_column($me['auditTenants'] ?? [], 'name', 'id');
+        }
+        if ($action === 'empresa') {
+            $id = input('id');
+            if (!isset($empresas[$id])) {
+                throw new PortalError('Esa empresa no está disponible para esta cuenta.', 404);
+            }
+            elegirEmpresa($id);
+            redirect(secureUrl('ZENIT_PORTAL_URL') . '/');
+        }
+        $eligiendo = count($empresas) > 1 && (!isset($_SESSION['empresa']) || $action === 'empresas');
+    }
+    if (isset($_SESSION['access_token']) && !$eligiendo) {
         if (($me['access'] ?? '') !== 'active' || !isset($me['tenant'])
             || !in_array('auditor', $me['roles'] ?? [], true)) {
             throw new PortalError('Esta cuenta requiere un acceso de auditoría vigente.', 403);
@@ -122,11 +142,12 @@ try {
                 ...(isset($datos['calculoFaltas']) ? ['Faltas y retardos' => 'Calculados contra el horario asignado, con '
                     . TOLERANCIA_RETARDO . ' minutos de tolerancia'] : []),
             ], $datos['exportar'], $datos['filasArchivo'] ?? textoDe($datos['filas']),
-                // «marcajes-febrero-2025», «incidencias-del-03-11-2026-al-28-11-2026».
-                $vista . '-' . trim(preg_replace('/[^a-z0-9]+/', '-', strtr(mb_strtolower($datos['periodo']),
-                    ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ñ' => 'n', '/' => '-'])), '-'));
+                // «zenit-manufacturas-demo-marcajes-febrero-2025-2026-12-17-1530»: empresa, vista, periodo y momento de la descarga.
+                'zenit-' . trim(substr(paraArchivo($me['tenant']['name']), 0, 40), '-') . '-' . $vista . '-'
+                    . paraArchivo($datos['periodo']) . '-' . $ahora->format('Y-m-d-Hi'));
         }
-        if (parse_url(secureUrl('ZENIT_PORTAL_URL'), PHP_URL_PATH) === '/auditoria'
+        // El portal de Zenit todavía no elige empresa: con varias, el expediente no se ofrece desde aquí.
+        if (parse_url(secureUrl('ZENIT_PORTAL_URL'), PHP_URL_PATH) === '/auditoria' && count($empresas) <= 1
             && (api('/me/dossier-permission')['enabled'] ?? false)) {
             $dossierUrl = '/reportes/expediente';
         }
@@ -359,7 +380,12 @@ function campoSede(string $elegido): string
     <header class="barra">
         <a class="marca" href="./">Zenit <span>Auditoría</span></a>
         <div class="cuenta">
-            <span class="empresa"><?= h($me['tenant']['name']) ?></span>
+            <?php if (!$eligiendo && isset($me['tenant']['name'])): ?>
+                <span class="empresa"><?= h($me['tenant']['name']) ?></span>
+            <?php endif; ?>
+            <?php if (!$eligiendo && count($empresas) > 1): ?>
+                <a class="boton-claro" href="?action=empresas">Cambiar empresa</a>
+            <?php endif; ?>
             <span class="persona"><?= h($me['displayName'] ?? '') ?></span>
             <form method="post" action="?action=logout">
                 <input type="hidden" name="csrf" value="<?= h($_SESSION['logout'] ?? '') ?>">
@@ -367,6 +393,23 @@ function campoSede(string $elegido): string
             </form>
         </div>
     </header>
+    <?php if ($eligiendo): ?>
+    <main class="contenido">
+        <?php if ($errorCode !== null): ?>
+            <p role="alert" class="alerta"><strong>Error <?= h($errorCode) ?></strong></p>
+        <?php endif; ?>
+        <div class="titulo"><div>
+            <h1>Elige la empresa</h1>
+            <p class="subtitulo">Tu cuenta audita varias empresas. Consulta una a la vez; puedes cambiar cuando quieras.</p>
+        </div></div>
+        <ul class="empresas">
+            <?php foreach ($empresas as $id => $nombre): ?>
+                <li><a class="empresa-opcion" href="<?= h('?' . query(['action' => 'empresa', 'id' => $id])) ?>"<?=
+                    ($_SESSION['empresa'] ?? null) === $id ? ' aria-current="true"' : '' ?>><?= h($nombre) ?></a></li>
+            <?php endforeach; ?>
+        </ul>
+    </main>
+    <?php else: ?>
     <nav class="pestanas" aria-label="Secciones">
         <?php foreach ($pestanas as $clave => $nombre): ?>
             <a href="?vista=<?= h($clave) ?>"<?= $activa === $clave ? ' aria-current="page"' : '' ?>><?= h($nombre) ?></a>
@@ -500,6 +543,7 @@ function campoSede(string $elegido): string
             </aside>
         <?php endif; ?>
     </main>
+    <?php endif; ?>
 <?php endif; ?>
 </body>
 </html>
