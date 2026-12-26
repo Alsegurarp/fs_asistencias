@@ -784,6 +784,17 @@ cambiado sus comportamientos ni se consideran decisiones cerradas.
 
 ## Vulnerabilidades conocidas
 
+Pendiente desde el 3 de diciembre de 2026: el trabajo `contrato-y-seguridad`
+falla en `main` desde `1bfd6d3` y en todas las ramas que parten de ahí,
+porque el análisis de las imágenes del backend encontró críticas y altas
+publicadas después de la última corrección (#85). Al 25 de diciembre son
+`tomcat-embed-core` 11.0.29 (corregido en 11.0.30), el JDK 25.0.5.1,
+`krb5-libs` 1.22.3 (corregido en 1.22.5) y la biblioteca estándar de Go
+1.27.2 (corregida en 1.27.5). No depende del código de las ramas: hace falta
+un cambio aparte que actualice Spring Boot o Tomcat y las imágenes base, y
+vuelva a correr `infra/check-images.ps1`. Lo resuelve quien mantiene las
+imágenes.
+
 Actualización del 21, posterior a `b2f7832`: Actions encontró tres críticas y
 dos altas en el portal que no aparecían en el corte local previo. Se
 actualizó la base a Nginx 1.30.6 por digest y se retiró curl/libcurl sin uso
