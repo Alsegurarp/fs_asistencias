@@ -78,6 +78,8 @@ Copiar `.env.example` a `.env` es opcional. Sólo hace falta para cambiar algo:
 | `EXPORTS_TTL_MINUTES` | 15 | Cuánto se puede descargar un exporte listo |
 | `JOBS_ENABLED` | `true` | Que este backend atienda los trabajos encolados |
 | `API_PERSON_REQUESTS_PER_MINUTE` | 600 | Peticiones por minuto que se le aceptan a una persona |
+| `GEOCODING_URL` | Nominatim de OpenStreetMap | Buscador de direcciones de las sedes; vacía, la búsqueda se apaga (503) y el punto se pone en el mapa |
+| `GEOCODING_COUNTRIES` | mx | Países en los que busca (ISO 3166-1); vacía, en todos |
 | `CLOSURES_SCHEDULE_CHECK_SECONDS` | 60 | Cada cuánto se revisa si alguna empresa tiene una semana que ya debe cerrarse sola |
 
 Después de cambiar `.env`: `docker compose up --detach`.

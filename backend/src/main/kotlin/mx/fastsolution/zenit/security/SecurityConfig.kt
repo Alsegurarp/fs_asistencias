@@ -130,6 +130,7 @@ class SecurityConfig {
                 it.requestMatchers(HttpMethod.GET, "/api/v1/sites", "/api/v1/sites/{siteId}").hasAnyRole(admin, rh, supervisor, auditor)
                 it.requestMatchers(HttpMethod.POST, "/api/v1/sites").hasRole(admin)
                 it.requestMatchers(HttpMethod.PATCH, "/api/v1/sites/{siteId}").hasRole(admin)
+                it.requestMatchers(HttpMethod.GET, "/api/v1/places").hasRole(admin)
                 it.requestMatchers(HttpMethod.GET, "/api/v1/schedules", "/api/v1/schedules/{scheduleId}")
                     .hasAnyRole(admin, rh, supervisor, auditor)
                 it.requestMatchers(HttpMethod.POST, "/api/v1/schedules").hasAnyRole(admin, rh)

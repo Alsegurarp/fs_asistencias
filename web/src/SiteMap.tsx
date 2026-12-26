@@ -32,7 +32,8 @@ const pin = L.divIcon({
 
 /**
  * Mapa de sedes con OpenStreetMap (decisión del 10 nov). Las cifras y la
- * edición siempre tienen su alternativa en la tabla y en latitud y longitud:
+ * edición siempre tienen su alternativa en la tabla, en la búsqueda por
+ * dirección y en las coordenadas a mano:
  * el mapa es una ayuda, no el único camino.
  */
 export default function SiteMap({ sites, onSelect, editing, onMove, label, height = 260, grow = false }: Props) {
@@ -58,6 +59,8 @@ export default function SiteMap({ sites, onSelect, editing, onMove, label, heigh
     // mosaicos que llegan sin `Referer` (política de uso, 3.1). Sólo las imágenes
     // de los mosaicos mandan el origen del portal, sin ruta; lo demás sigue igual.
     L.tileLayer(tiles, { maxZoom: 19, attribution, referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(created)
+    // Sin punto todavía, un toque en el mapa lo pone; después sólo se arrastra.
+    created.on('click', event => { if (!marker.current) moved.current?.(Number(event.latlng.lat.toFixed(6)), Number(event.latlng.wrap().lng.toFixed(6))) })
     layer.current = L.layerGroup().addTo(created)
     map.current = created
     return () => { created.remove(); map.current = null; layer.current = null; marker.current = null; circle.current = null; fitted.current = false }

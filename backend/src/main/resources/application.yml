@@ -67,6 +67,14 @@ zenit:
   api:
     # Peticiones por minuto que se le aceptan a una persona, sumando sus sesiones.
     person-requests-per-minute: ${API_PERSON_REQUESTS_PER_MINUTE:600}
+  geocoding:
+    # Buscador de direcciones de OpenStreetMap (Nominatim) para las sedes. Su
+    # política pide poder cambiarlo sin publicar otra versión; vacío, se apaga.
+    url: ${GEOCODING_URL:https://nominatim.openstreetmap.org/search}
+    # Su política también pide que la aplicación se identifique.
+    user-agent: ${GEOCODING_USER_AGENT:Zenit-control-de-jornada/1.0}
+    # Países en los que se busca, en ISO 3166-1 alfa-2; vacío, en todos.
+    countries: ${GEOCODING_COUNTRIES:mx}
   closures:
     # Segundos entre revisiones del cierre programado de las empresas que lo pidieron.
     schedule-check-seconds: ${CLOSURES_SCHEDULE_CHECK_SECONDS:60}
