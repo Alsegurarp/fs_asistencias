@@ -784,16 +784,30 @@ cambiado sus comportamientos ni se consideran decisiones cerradas.
 
 ## Vulnerabilidades conocidas
 
-Pendiente desde el 3 de diciembre de 2026: el trabajo `contrato-y-seguridad`
-falla en `main` desde `1bfd6d3` y en todas las ramas que parten de ahí,
-porque el análisis de las imágenes del backend encontró críticas y altas
-publicadas después de la última corrección (#85). Al 25 de diciembre son
-`tomcat-embed-core` 11.0.29 (corregido en 11.0.30), el JDK 25.0.5.1,
-`krb5-libs` 1.22.3 (corregido en 1.22.5) y la biblioteca estándar de Go
-1.27.2 (corregida en 1.27.5). No depende del código de las ramas: hace falta
-un cambio aparte que actualice Spring Boot o Tomcat y las imágenes base, y
-vuelva a correr `infra/check-images.ps1`. Lo resuelve quien mantiene las
-imágenes.
+Corregido el 25 de diciembre de 2026 en la rama `fix/imagenes-vulnerables`,
+sin integrar ni desplegar todavía. El trabajo `contrato-y-seguridad` falla en
+`main` desde `1bfd6d3` (3 de diciembre) y en las ramas que parten de ahí,
+hasta que esta corrección se integre. En local, las cinco imágenes
+reconstruidas pasan `infra/check-images.ps1` con 0 críticas, 0 altas y
+ningún hallazgo exceptuado:
+
+| Imagen | Críticas y altas antes | Qué se subió |
+| --- | --- | --- |
+| Backend | 10 y 6 | Tomcat embebido 11.0.29 → 11.0.30 |
+| Base | 1 y 3 | `krb5-libs` 1.22.3 → 1.22.5 |
+| Herramientas de respaldo | 1 y 11 | `krb5-libs` 1.22.5 y Go 1.27.2 → 1.27.5 |
+| Proveedor de identidad | 1 y 0; 1 y 6 con la caché de Docker anterior | UBI 9.8 → 9.9 (glibc) y Grype 0.120.1 → 0.122.1 |
+| Portal | 0 y 0 | Nada |
+
+El JDK 25.0.5.1 no cambió: es la versión vigente de Oracle. El aviso
+CVE-2026-91403 nombra la 25.0.5, y Grype 0.120.1 confundía las dos porque
+sólo comparaba tres números de la versión. Quedan por decidir:
+
+- Retirar de `.grype.yaml` las reglas de CVE-2026-114820 (JDK) y
+  CVE-2026-76844 (zlib): ya no se aplican a ningún hallazgo.
+- Subir nginx del portal de 1.30.7 a 1.30.9, que corrige siete avisos medios.
+  No detienen el análisis.
+- Desplegar las imágenes nuevas en el ambiente publicado.
 
 Actualización del 21, posterior a `b2f7832`: Actions encontró tres críticas y
 dos altas en el portal que no aparecían en el corte local previo. Se
@@ -839,7 +853,7 @@ Qué se corrigió:
   privilegios.
 - **Herramientas de respaldo.** El paquete de Alpine incluía age compilado con
   Go 1.26.8 y `x/crypto` 0.55.0. Ahora sólo `age` y `age-keygen` se compilan en
-  una etapa separada con Go 1.27.2 y `x/crypto` 0.56.0; la imagen final no trae
+  una etapa separada con Go 1.27.5 y `x/crypto` 0.56.0; la imagen final no trae
   el compilador. El hallazgo de gravedad desconocida afecta a `openpgp`, que no
   aparece en el grafo de importación de esos ejecutables.
 
