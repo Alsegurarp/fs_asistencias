@@ -5,7 +5,7 @@ FROM postgres:18.7-alpine3.24@sha256:0115267ab5a509022df9319c77be365cef335adb715
 
 # 1. Paquetes del sistema con vulnerabilidades ya corregidas, que la imagen
 #    base todavía no trae. Se quita cuando la imagen base los incluya.
-RUN apk add --no-cache "zlib>=1.4-r0" "libxslt>=1.1.43-r4" "krb5-libs>=1.22.3-r0" "libcrypto3>=3.5.10-r0" "libssl3>=3.5.10-r0" "libxml2>=2.13.9-r3" "brotli-libs>=1.2.1-r0" "libcurl>=8.23.0-r0" "musl>=1.2.6-r3" "musl-utils>=1.2.6-r3" "busybox>=1.37.0-r32" "busybox-binsh>=1.37.0-r32" "ssl_client>=1.37.0-r32"
+RUN apk add --no-cache "zlib>=1.4-r0" "libxslt>=1.1.43-r4" "krb5-libs>=1.22.5-r0" "libcrypto3>=3.5.10-r0" "libssl3>=3.5.10-r0" "libxml2>=2.13.9-r3" "brotli-libs>=1.2.1-r0" "libcurl>=8.23.0-r0" "musl>=1.2.6-r3" "musl-utils>=1.2.6-r3" "busybox>=1.37.0-r32" "busybox-binsh>=1.37.0-r32" "ssl_client>=1.37.0-r32"
 
 # 2. La imagen oficial arranca como root y baja de privilegios con esta
 #    herramienta, que viene compilada con una versión antigua de su lenguaje y
@@ -18,7 +18,7 @@ USER postgres
 
 # age 1.3.2 se recompila con las correcciones de seguridad de Go y x/crypto.
 # La etapa final recibe sólo los dos ejecutables que usa el respaldo.
-FROM golang:1.27.2-alpine3.24@sha256:f92b6ef800e499660581efdabdf25d9d817a9d124eaf900924f0504e7e27e12d AS age-builder
+FROM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS age-builder
 ARG AGE_VERSION=v1.3.2
 ARG X_CRYPTO_VERSION=v0.56.0
 ENV CGO_ENABLED=0 \

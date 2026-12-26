@@ -78,6 +78,8 @@ Copiar `.env.example` a `.env` es opcional. Sólo hace falta para cambiar algo:
 | `EXPORTS_TTL_MINUTES` | 15 | Cuánto se puede descargar un exporte listo |
 | `JOBS_ENABLED` | `true` | Que este backend atienda los trabajos encolados |
 | `API_PERSON_REQUESTS_PER_MINUTE` | 600 | Peticiones por minuto que se le aceptan a una persona |
+| `GEOCODING_URL` | Nominatim de OpenStreetMap | Buscador de direcciones de las sedes; vacía, la búsqueda se apaga (503) y el punto se pone en el mapa |
+| `GEOCODING_COUNTRIES` | mx | Países en los que busca (ISO 3166-1); vacía, en todos |
 | `CLOSURES_SCHEDULE_CHECK_SECONDS` | 60 | Cada cuánto se revisa si alguna empresa tiene una semana que ya debe cerrarse sola |
 
 Después de cambiar `.env`: `docker compose up --detach`.
@@ -433,9 +435,10 @@ Cuando aparece un hallazgo alto o crítico:
    `Dockerfile` de esa imagen, o actualizar la imagen base.
 3. Si no tiene corrección, o no aplica, una persona decide aceptarlo y lo
    anota en `.grype.yaml` con el motivo y la fecha de revisión. Aceptar no es
-   corregir. Hoy hay uno: CVE-2026-76844 de zlib en la imagen del proveedor
-   de identidad, aceptado el 13 de noviembre de 2026 mientras Red Hat no
-   publique la corrección; el archivo dice por qué y cuándo se revisa.
+   corregir. Hoy hay dos, ambos de la imagen del proveedor de identidad:
+   CVE-2026-76844 de zlib y CVE-2026-114820 del JDK. El archivo dice por qué
+   y cuándo se revisan. Al 25 de diciembre de 2026 ninguno se aplica ya a un
+   hallazgo; retirarlos está por decidir.
 
 Conviene correrlo antes de publicar una versión y cada cierto tiempo aunque
 nada cambie: la lista de vulnerabilidades conocidas crece sola.

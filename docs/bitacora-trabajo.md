@@ -27,6 +27,35 @@ todas. Suite de integración completa: 148 pruebas en verde. El contrato y la
 base no cambian. Falta desplegarlo y repetir la medición en el ambiente
 publicado.
 
+## 25 de diciembre de 2026 — Las cinco imágenes vuelven a pasar el análisis
+
+Rama `fix/imagenes-vulnerables`. El paso «Inventario y vulnerabilidades de las
+cinco imágenes» fallaba desde el 3 de diciembre por avisos publicados después
+de la PR #85. Se reprodujo en local y se subió sólo lo necesario:
+
+- **Backend:** `tomcat.version` 11.0.30 (10 críticas y 6 altas). Se retiró de
+  `.grype.yaml` la regla de CVE-2026-133325, que valía sólo para 11.0.29.
+- **Base y respaldo:** `krb5-libs` 1.22.5 (1 crítica y 3 altas).
+- **Respaldo:** `age` se compila con Go 1.27.5 (altas de la biblioteca
+  estándar).
+- **Identidad:** UBI 9.9 por digest. El CI ya instalaba el glibc corregido,
+  pero una estación o un servidor con caché de Docker conservaba el anterior,
+  con dos avisos altos.
+- **Análisis:** Grype 0.122.1. La 0.120.1 comparaba sólo tres números de la
+  versión de Java y tomaba el JDK 25.0.5.1 por el 25.0.5 de CVE-2026-91403
+  ([aviso de Grype](https://github.com/anchore/grype/issues/3927)). Con los
+  mismos inventarios, el cambio sólo quita los dos avisos del JDK; si el
+  inventario dice 25.0.5 o 25.0.5.0.2, los sigue marcando como críticos.
+
+No se agregó ninguna excepción ni se cambió el umbral. Las cinco
+imágenes pasan `infra/check-images.ps1` con 0 críticas y 0 altas. También
+pasaron en local: `backend-it` (143 pruebas), las 310 del portal, las 19 de
+identidad contra Keycloak en ejecución y las dos autopruebas del respaldo.
+No se corrió nada de Android ni del portal de auditoría.
+
+Pendiente: integrar, desplegar y decidir si se retiran las dos reglas de
+`.grype.yaml` que ya no se aplican a nada (CVE-2026-114820 y CVE-2026-76844).
+
 ## 1 de diciembre de 2026 — «Preparar tarjetas» no aparece en la terminal publicada
 
 Rama `feat/asignar-tarjeta-desde-terminal`. El Samsung SM-S928B, activado

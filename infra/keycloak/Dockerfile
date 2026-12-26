@@ -1,7 +1,9 @@
 # Java 25 recibe el CPU de octubre y el bloqueo de certificados eMudhra.
 # La imagen oficial aún incluye Java 21 y certificados vulnerables de UBI.
 ARG TARGETARCH
-FROM registry.access.redhat.com/ubi9:9.8@sha256:16e9e43d99e181463513cc84a514859b1abb9460f1c4d9e208da4b4e51cd5cc3 AS system
+# UBI 9.9 trae glibc 2.34-290.el9_9.3 (CVE-2026-136270 y CVE-2026-146838, altas).
+# Al cambiar el digest también se descartan los paquetes viejos de la caché local.
+FROM registry.access.redhat.com/ubi9:9.9@sha256:2d21cd0f4df65ece0483d3c4469887d09070077ebef20efb9f3da67016718096 AS system
 RUN mkdir /mnt/rootfs && \
     dnf install --installroot /mnt/rootfs --releasever 9 --setopt=install_weak_deps=false --nodocs -y \
         bash coreutils-single glibc-langpack-en grep sed findutils zlib tar gzip && \

@@ -1,11 +1,12 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Box, Button, MenuItem, Stack, Switch, TextField, Typography } from '@mui/material'
+import { Box, Button, Collapse, MenuItem, Stack, Switch, TextField, Typography } from '@mui/material'
 import { api, ApiError, type BreakPolicy, type BreakPolicyChange, type Site, type Tenant } from './api'
 import { color } from './design'
 import { problemText } from './personnelData'
+import { PlaceFinder } from './PlaceFinder'
 import {
-  type RuleSet, type SiteDraft, type SiteSummary, breakChangeStarts, breakNames, dailyRules, ruleYears, shortDay, siteChanges, siteDraft, siteErrors, sourceText, zoneOptions,
+  type RuleSet, type SiteDraft, type SiteSummary, breakChangeStarts, breakNames, dailyRules, ruleYears, shortDay, siteChanges, siteDraft, siteErrors, sitePoint, sourceText, zoneOptions,
 } from './settingsModel'
 import { Badge, Modal, Note, SidePanel, tableSx } from './ui'
 
@@ -26,8 +27,9 @@ function refreshSites(cache: ReturnType<typeof useQueryClient>) {
 }
 
 /**
- * Agregar o editar una sede (EMP-07): nombre, zona, el punto en el mapa, que
- * se arrastra, latitud, longitud y radio. Quien sólo consulta la ve sin
+ * Agregar o editar una sede (EMP-07): nombre, zona, la dirección, que se busca
+ * en OpenStreetMap y pone el punto, el mapa, donde se arrastra, y el radio. Las
+ * coordenadas a mano quedan plegadas. Quien sólo consulta la ve sin
  * campos editables. Desactivar o reactivar va aparte, en el pie.
  */
 export function SitePanel({ site, sites, timeZone, editable, onClose, onSaved }: {
@@ -36,6 +38,7 @@ export function SitePanel({ site, sites, timeZone, editable, onClose, onSaved }:
   const cache = useQueryClient()
   const [draft, setDraft] = useState<SiteDraft>(() => siteDraft(site, timeZone))
   const [tried, setTried] = useState(false)
+  const [manual, setManual] = useState(false)
   const errors = siteErrors(draft)
   const set = <K extends keyof SiteDraft>(key: K, value: SiteDraft[K]) => setDraft(current => ({ ...current, [key]: value }))
   const save = useMutation({
@@ -47,17 +50,19 @@ export function SitePanel({ site, sites, timeZone, editable, onClose, onSaved }:
     onSuccess: saved => { refreshSites(cache); onSaved(saved) },
   })
   const busy = save.isPending || status.isPending
+  const point = sitePoint(draft)
+  const place = (latitude: number, longitude: number) => setDraft(current => ({ ...current, latitude: String(latitude), longitude: String(longitude) }))
   const others = useMemo(() => sites.filter(item => item.id !== site?.id).map(item => ({ id: item.id, name: item.name, latitude: item.latitude, longitude: item.longitude, radiusMeters: item.radiusMeters, active: item.status === 'active' })), [sites, site?.id])
   const submit = () => {
     setTried(true)
+    // Con una coordenada mal escrita, se muestran los campos para corregirla.
+    if (point === null && (draft.latitude || draft.longitude)) setManual(true)
     if (Object.keys(errors).length || busy) return
     const body = siteChanges(site, draft)
     if (!Object.keys(body).length) { onClose(); return }
     save.mutate(body)
   }
   const show = (key: keyof SiteDraft) => (tried ? errors[key] : undefined) || fieldError(save.error, key)
-  const latitude = Number(draft.latitude)
-  const longitude = Number(draft.longitude)
   const radius = Number(draft.radiusMeters)
   const active = site?.status !== 'inactive'
   const failure = save.error || status.error
@@ -76,18 +81,21 @@ export function SitePanel({ site, sites, timeZone, editable, onClose, onSaved }:
       <TextField select name="siteTimeZone" label="Zona horaria" value={draft.timeZone} onChange={event => set('timeZone', event.target.value)} disabled={!editable || busy}>
         {zoneOptions(draft.timeZone).map(item => <MenuItem key={item.value} value={item.value}>{item.label}</MenuItem>)}
       </TextField>
+      {editable && <PlaceFinder disabled={busy} onPick={found => place(found.latitude, found.longitude)} />}
       <Box>
         <LazyMap label="Mapa de la sede" height={220} sites={others}
-          editing={Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude, radiusMeters: radius } : null}
-          onMove={editable && !busy ? (lat, lng) => setDraft(current => ({ ...current, latitude: String(lat), longitude: String(lng) })) : undefined} />
-        {editable && <Typography sx={{ mt: 0.75, fontSize: 12.5, color: color.muted }}>Arrastra el punto para moverlo, o escribe la latitud y la longitud.</Typography>}
+          editing={point ? { ...point, radiusMeters: radius } : null}
+          onMove={editable && !busy ? place : undefined} />
+        {editable && <Typography sx={{ mt: 0.75, fontSize: 12.5, color: color.muted }}>{point ? 'Arrastra el punto para ajustarlo a la entrada.' : 'Busca la dirección, o toca el mapa para poner el punto.'}</Typography>}
+        {tried && !point && !draft.latitude && !draft.longitude && <Typography role="alert" sx={{ mt: 0.75, fontSize: 12.5, color: color.error }}>Falta el punto de la sede.</Typography>}
+        {editable && <Button size="small" onClick={() => setManual(open => !open)} aria-expanded={manual} aria-controls="site-coordinates" sx={{ mt: 0.5, ml: -0.5 }}>{manual ? 'Ocultar coordenadas' : 'Ajustar coordenadas a mano'}</Button>}
       </Box>
-      <Stack direction="row" spacing={1.5}>
+      <Collapse in={manual || !editable} id="site-coordinates" unmountOnExit sx={{ mt: manual || !editable ? 0 : '-14px' }}><Stack direction="row" spacing={1.5} sx={{ pt: 0.75 }}>
         <TextField name="latitude" label="Latitud" value={draft.latitude} onChange={event => set('latitude', event.target.value)} disabled={!editable || busy} fullWidth
           error={!!show('latitude')} helperText={show('latitude')} slotProps={{ htmlInput: { inputMode: 'decimal' } }} />
         <TextField name="longitude" label="Longitud" value={draft.longitude} onChange={event => set('longitude', event.target.value)} disabled={!editable || busy} fullWidth
           error={!!show('longitude')} helperText={show('longitude')} slotProps={{ htmlInput: { inputMode: 'decimal' } }} />
-      </Stack>
+      </Stack></Collapse>
       <TextField name="radiusMeters" label="Radio de la zona de marcaje (metros)" type="number" value={draft.radiusMeters} onChange={event => set('radiusMeters', event.target.value)} disabled={!editable || busy}
         error={!!show('radiusMeters')} helperText={show('radiusMeters') || 'De 20 a 2000 m.'} slotProps={{ htmlInput: { min: 20, max: 2000, step: 10 } }} />
       {site && <Box component="label" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.25, p: '6px 8px 6px 14px', border: `1px solid ${color.line}`, borderRadius: '14px', fontSize: 14, fontWeight: 600, cursor: editable && !busy ? 'pointer' : 'default' }}>

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Zenit API
-  version: 0.40.0
+  version: 0.41.0
   description: |
     Contrato del MVP de Zenit. Es la frontera entre el backend y sus canales:
     el portal web y la app Android. Describe el recorrido completo y el backend
@@ -1891,6 +1891,60 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/Unprocessable"
+
+  /places:
+    get:
+      tags: [empresa]
+      operationId: searchPlaces
+      summary: Busca una dirección para poner el punto de una sede
+      description: |
+        Desde 0.41.0. Busca en OpenStreetMap (Nominatim) y devuelve hasta
+        cinco lugares con su punto. Se llama al pedirlo la persona, nunca
+        mientras escribe: la política del buscador no permite autocompletar.
+        Quien muestra los resultados debe mostrar «© OpenStreetMap».
+
+        El servicio admite una búsqueda por segundo para toda la aplicación y
+        20 por minuto a cada persona; si no alcanza turno responde 429. Las
+        búsquedas repetidas se guardan un día. Con el buscador apagado o caído
+        responde 503 con `geocoding_unavailable`: el punto se puede poner en
+        el mapa.
+      x-roles: [admin_empresa]
+      parameters:
+        - name: text
+          in: query
+          required: true
+          description: La dirección, sin datos de personas.
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 200
+          example: Avenida Juárez 10, Centro, Ciudad de México
+      responses:
+        "200":
+          description: Lugares encontrados, del más al menos parecido; vacío si no hay
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaceList"
+              example:
+                items:
+                  - label: Avenida Juárez 10, Centro, Ciudad de México, 06000, México
+                    latitude: 19.434722
+                    longitude: -99.1412
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          description: El buscador está apagado o no respondió
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 
   /sites/{siteId}:
     parameters:
@@ -6593,6 +6647,29 @@ components:
             Sólo formas del plan; otra responde 422 con `not_in_plan`. Mandar
             todas las del plan deja a la sede sin elección propia: si el plan
             crece, la sede también las admite.
+    Place:
+      type: object
+      required: [label, latitude, longitude]
+      properties:
+        label:
+          type: string
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+    PlaceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/Place"
     SiteList:
       type: object
       required: [items, nextCursor]
