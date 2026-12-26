@@ -108,9 +108,50 @@ class AccessAndAuditIT : WorkdayTestBase() {
         val foreignWeek = call("GET", "/api/v1/employees/${foreign.employeeId}/attendance?week=$today", portal)
         assertEquals(404, foreignWeek.status, foreignWeek.toString())
         assertEquals(401, call("POST", "/api/v1/exports", portal, "{}").status)
-        assertEquals(401, call("GET", "/api/v1/audit-log", portal).status)
         assertEquals(200, call("PATCH", "/api/v1/users/${auditor.id}", company.adminToken, """{"disabled":true}""").status)
         assertEquals("none", call("GET", "/api/v1/me", portal).at<String>("access"))
+    }
+
+    @Test
+    fun `audit portal tokens open every query of its views and nothing else`() {
+        val company = company()
+        val other = company()
+        val auditor = member(company, "auditor")
+        val portal = token(SignedJWT.parse(auditor.token).jwtClaimsSet.subject, auditor.email, authorizedParty = "zenit-audit-portal")
+        val own = staffed(company, newSite(company))
+        val foreign = staffed(other, newSite(other))
+        // Lo que piden las vistas de audit-portal/, con sus parámetros.
+        val range = "from=${today.minusDays(30)}T00:00:00Z&to=${today.plusDays(1)}T00:00:00Z&limit=200"
+        listOf(
+            "/me", "/me/dossier-permission", "/tenant", "/employees?limit=200", "/sites?limit=200", "/schedules?limit=200",
+            "/attendance-events?$range", "/attendance/weeks?week=$today&limit=1", "/incidents?sort=opened&limit=200",
+            "/audit-log?$range&group=directory&actorType=user",
+            "/employees/${own.employeeId}/attendance?week=$today", "/employees/${own.employeeId}/schedule-assignments",
+        ).forEach { path ->
+            val reply = call("GET", "/api/v1$path", portal)
+            assertEquals(200, reply.status, "$path: $reply")
+            // Ninguna lista trae datos de otra empresa.
+            assertTrue(foreign.employeeId !in reply.body, path)
+        }
+        assertTrue(own.employeeId in call("GET", "/api/v1/employees?limit=200", portal).body)
+        assertEquals(404, call("GET", "/api/v1/employees/${foreign.employeeId}/schedule-assignments", portal).status)
+        // Lo demás sigue cerrado para esta credencial, aunque el rol de auditoría lo lea en el portal de Zenit.
+        listOf(
+            "/users", "/cards", "/devices", "/exports", "/dossiers", "/week-closures", "/audit-log/summary",
+            "/employees/${own.employeeId}", "/employees/summary",
+        ).forEach { assertEquals(401, call("GET", "/api/v1$it", portal).status, it) }
+        // Sólo lectura: la misma ruta con otro método no pasa.
+        listOf(
+            "PATCH" to "/tenant", "POST" to "/employees", "POST" to "/sites", "POST" to "/schedules",
+            "POST" to "/employees/${own.employeeId}/schedule-assignments", "POST" to "/dossiers",
+        ).forEach { (method, path) -> assertEquals(401, call(method, "/api/v1$path", portal, "{}").status, "$method $path") }
+        // Sin el rol de auditoría, el portal no lee nada aunque la persona administre.
+        val admin = member(company, "admin_empresa")
+        val withoutRole = token(SignedJWT.parse(admin.token).jwtClaimsSet.subject, admin.email, authorizedParty = "zenit-audit-portal")
+        listOf("/tenant", "/employees", "/audit-log").forEach { assertEquals(403, call("GET", "/api/v1$it", withoutRole).status, it) }
+        // Revocado el acceso, tampoco.
+        assertEquals(200, call("PATCH", "/api/v1/users/${auditor.id}", company.adminToken, """{"disabled":true}""").status)
+        listOf("/tenant", "/employees", "/audit-log").forEach { assertEquals(403, call("GET", "/api/v1$it", portal).status, it) }
     }
 
     @Test
