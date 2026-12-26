@@ -632,6 +632,46 @@ MF1K Android. El despliegue público y la aceptación con sesión real siguen ab
 La [validación de tareas 1 a 6](validacion-tareas-1-a-6.md)
 separa resultados comprobados de decisiones y pruebas manuales pendientes.
 
+## Prueba desde cero en el ambiente publicado: notas
+
+Recorrido del 2 de diciembre de 2026 en la empresa «Fah» con la cuenta de
+Administración, a pedido de Alexis («una prueba de Zenit desde 0, desde
+asignar una terminal»). Sin cuenta de operación ni SSH, no se pudo dar de
+alta una empresa nueva. Reporte completo para René:
+[qa-ambiente-publicado-2026-12-02.md](qa-ambiente-publicado-2026-12-02.md).
+**Bloqueante:** el servidor no tiene encendidas las tarjetas del piloto (ver
+la primera fila en negritas). Notas sin resolver todavía:
+
+| Nota | Detalle | Dónde |
+| --- | --- | --- |
+| Decir qué falló al iniciar sesión | Sugerencia: en la prueba los intentos fallidos fueron por usar otro correo, no una falla. Hoy Keycloak no distingue si falló el correo o la contraseña. Decidir antes de cambiarlo: separar el mensaje deja saber qué correos tienen cuenta (enumeración). Una opción intermedia es explicar mejor el aviso y enlazar «¿No puedes entrar?» | Tema de acceso de Keycloak (`infra/`) |
+| Columnas de la plantilla CSV poco claras | Los encabezados son nombres internos (`external_id,display_name,employment_start,site_name`) que no dicen qué va en cada columna. Usar los títulos del formulario de alta: «Número de empleado» (`external_id`), «Nombre», «Fecha de ingreso» y «Sede», y que la importación acepte los nuevos y los actuales. Revisar también cómo la abre Excel en español (separador y UTF-8 con BOM) | `web/public/plantilla-empleados.csv`, importación del backend |
+| Nombre del archivo descargado | Usar nombres que digan qué es y cuándo se bajó, por ejemplo `zenit-plantilla-personal.csv` para la plantilla y `zenit-personal-horarios-2026-12-02-0237.csv` para exportes (con fecha y hora). Unificar el criterio en todas las descargas del portal (`files.ts`, `importsModel.ts`, `Attendance.tsx`, `AuditReport.tsx`, `TenantUsage.tsx`). El servidor manda la plantilla como `application/octet-stream`; conviene `text/csv; charset=utf-8` | `web/src`, nginx del portal |
+| Calendario con la paleta de Zenit | Los campos de fecha usan el calendario nativo del navegador, que no toma los colores de la marca. Cambiarlo por un selector propio con la paleta | `PersonnelForms.tsx`, `EmployeeSheet.tsx`, `IncidentSheet.tsx`, `AuditReport.tsx` |
+| **La terminal no ofrece «Preparar tarjetas»** | El teléfono (Samsung SM-S928B, app compilada el 2 de diciembre) quedó vinculado como terminal de «Fah», pero la sesión que entrega el servidor no trae `pilotCards`: la app oculta la sección (`OperationalScreen.kt`, condición `state.pilotCards`) y cada tarjeta acercada sale «Rechazado: La tarjeta no está registrada». El servidor sólo manda `pilotCards` si `CAPTURE_PILOT_CARDS=true` y `pilot_card_key` tiene la clave (`PilotCards.kt`, `enabled`). El 16 de noviembre sí funcionaba. Revisar con SSH `demo.sh estado` o el archivo `ZENIT_SECRETOS/pilot_card_key` y el `.env` vivo; si la clave se perdió, reinstalarla invalida las tarjetas ya preparadas | Servidor (quien despliega) |
+| La única tarjeta de «Fah» es manual | `T-010` se dio de alta con «Registrar tarjeta» (huella manual), que no corresponde a una tarjeta física: acercar una MIFARE real no la reconoce. Explicar en el portal que «Registrar tarjeta» es para huellas conocidas y que las físicas se preparan en la terminal | `web/src/Cards.tsx` |
+| Error de JavaScript con el atajo de «+ Crear» | `event.key.toLowerCase()` falla cuando Chrome manda un evento de teclado sin tecla (autocompletar). No rompe la pantalla; usar `event.key?.toLowerCase()` | `web/src/TopBar.tsx:206` |
+| Hora de los recibos distinta a la del teléfono | Los recibos dicen 04:03 cuando el teléfono marcaba 03:03: la empresa está en hora de Cancún y el teléfono en la del Centro. Es correcto, pero confunde; conviene indicar la zona en el recibo | App Android |
+| Invitación de auditoría sin correo | Invitar a un auditor con «enviar» respondió 503 `audit-mail-unavailable` (Error 710), correlación `48f9d1db-8edd-475d-8fb8-2df133735bfc`. Causa probable, confirmada el 17 de diciembre desde una estación: la cuenta de Brevo bloquea las IPs no autorizadas («unrecognised IP address»). Con la IP autorizada, la clave de API y el remitente `zenit@fastsolution.com.mx` funcionan. Falta autorizar la IP del servidor o, mejor, desactivar el bloqueo (la IP del servidor es dinámica), y confirmar que el servidor tiene esa clave (`AUDIT_BREVO_API_KEY` con `desplegar.sh zenit --credencial`) | Quien administra Brevo; quien despliega |
+
+## Portal de auditoría: pendientes y sugerencias
+
+Lo que quedó abierto al rehacer el [portal de auditoría](portal-auditoria-php.md)
+(vistas, bitácora, periodos, descargas y pruebas en CI), el 28 de noviembre de 2026.
+
+| Pendiente | Detalle |
+| --- | --- |
+| Ausencias justificadas | Vacaciones e incapacidades salen como falta. Ver «Ausencias» en [Esperan una decisión](#esperan-una-decisión) |
+| Faltas y retardos oficiales | El portal los calcula de forma provisional (10 minutos de tolerancia, `audit-portal/src/auditoria.php`). Ver «Comparar la jornada con el horario» |
+| RFC y razón social | La empresa sólo tiene nombre. Un auditor de gobierno probablemente los necesite en pantalla y en el encabezado de las descargas; es un cambio de backend y contrato |
+| Un solo correo con el nombre de la empresa | El auditor nuevo recibe un solo correo (activación que termina en la invitación), pero usa la plantilla estándar de Keycloak y no dice qué empresa invita. Requiere un tema de correo para Keycloak |
+| Expediente desde el portal de auditoría | El enlace «Ir al expediente» lleva al portal de Zenit. Falta comprobar de punta a punta que el auditor externo puede entrar ahí, preparar y descargar el expediente |
+| Traducciones duplicadas | Las frases de la bitácora y los nombres de incidencias están en `web/src/auditModel.ts` y en `audit-portal/src/bitacora.php`. Si cambian en uno, cambiarlas en el otro. El portal de Zenit todavía no traduce las acciones `user.audit_*` |
+| Librería del PDF | El portal pasó de dompdf a FPDF 1.8.2 para quitar el tope de renglones. Las versiones 1.8.3 en adelante exigen la extensión `gd`, que el portal no usa; si se quiere actualizar, hay que agregarla a la imagen. FPDF usa Windows-1252: un carácter fuera de él (por ejemplo, un emoji en un motivo) sale aproximado en el PDF; el CSV lo conserva |
+| Teléfono y tableta | El portal se revisó en escritorio. Falta probarlo en pantallas chicas |
+| Expediente para quien audita varias empresas | Desde el contrato 0.40.0 una cuenta de auditoría externa puede auditar varias empresas: el portal de auditoría pide elegir una y manda `Zenit-Tenant` en cada consulta. El portal de Zenit (`web/`) no elige empresa, así que con más de una el portal de auditoría no ofrece «Ir al expediente». Falta que el portal de Zenit permita elegir la empresa del expediente, o mover el expediente al portal de auditoría (`audit-portal/public/index.php`, `IdentityResolver.kt`) |
+| Salida en el día siguiente al rango | Si el último día del rango tiene un turno que termina después de medianoche, esa salida queda fuera de la consulta y el día se ve sin salida |
+
 ## Modelo de alojamiento aprobado
 
 Gabriel, Roberto Arregui y Alex Segura aprobaron el 19 de octubre de 2026 que
@@ -721,9 +761,9 @@ cambiado sus comportamientos ni se consideran decisiones cerradas.
 | Obligatoriedad de CI | El workflow por cambio ya está integrado. Los cuatro trabajos de las PR #10 y #11 aprobaron; sólo falta decidir protección de `main` y trabajos obligatorios (Q22) |
 | Alcance del supervisor | Cómo se le asignan sus sedes. Hoy ve y atiende lo de toda su empresa |
 | Baja de una persona | Si además revoca su tarjeta y cierra su horario |
-| Comparar la jornada con el horario | Qué cuenta como retardo, falta y salida anticipada |
+| Comparar la jornada con el horario | Qué cuenta como retardo, falta y salida anticipada. Mientras tanto, el [portal de auditoría](portal-auditoria-php.md#consultas-y-descargas) los calcula de forma provisional contra el horario asignado, con 10 minutos de tolerancia, y lo indica en pantalla y en las descargas. Al decidirse, el cálculo debe vivir en el backend y el portal debe usarlo |
 | Tipo de marcaje | Si la persona lo declara, el servidor lo deduce, o las dos cosas como hoy |
-| Ausencias | Cómo tratar vacaciones e incapacidades, para no cerrar en ceros |
+| Ausencias | Cómo tratar vacaciones e incapacidades, para no cerrar en ceros. Hoy Zenit no las registra: en el portal de auditoría esos días aparecen como **Falta**, y así los vería un auditor de gobierno. Hace falta registrar ausencias justificadas (tipo, fechas, documento y quién las autorizó), mostrarlas en jornadas, cierres, exportes y en el portal de auditoría, y no contarlas como faltas |
 | Otra plantilla de exporte | Según lo que pida la nómina del primer cliente |
 | Dónde vive el archivo de un exporte | Hoy en la base, unos minutos; la alternativa es un almacén de objetos |
 | Versión 1.0 del contrato | Completar recorridos reales y decisiones de producto/operación; acordar compatibilidad con los consumidores del contrato 0.13 |
@@ -743,6 +783,17 @@ cambiado sus comportamientos ni se consideran decisiones cerradas.
 | Cuotas compartidas entre instancias | La dirección real del visitante ya llega al backend a través del borde y del portal, y el límite de activaciones fallidas cuenta a cada visitante por separado. Compartir las cuotas sólo hace falta con más de una instancia |
 
 ## Vulnerabilidades conocidas
+
+Pendiente desde el 3 de diciembre de 2026: el trabajo `contrato-y-seguridad`
+falla en `main` desde `1bfd6d3` y en todas las ramas que parten de ahí,
+porque el análisis de las imágenes del backend encontró críticas y altas
+publicadas después de la última corrección (#85). Al 25 de diciembre son
+`tomcat-embed-core` 11.0.29 (corregido en 11.0.30), el JDK 25.0.5.1,
+`krb5-libs` 1.22.3 (corregido en 1.22.5) y la biblioteca estándar de Go
+1.27.2 (corregida en 1.27.5). No depende del código de las ramas: hace falta
+un cambio aparte que actualice Spring Boot o Tomcat y las imágenes base, y
+vuelva a correr `infra/check-images.ps1`. Lo resuelve quien mantiene las
+imágenes.
 
 Actualización del 21, posterior a `b2f7832`: Actions encontró tres críticas y
 dos altas en el portal que no aparecían en el corte local previo. Se

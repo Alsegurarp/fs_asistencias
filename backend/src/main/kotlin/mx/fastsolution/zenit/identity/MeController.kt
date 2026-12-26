@@ -31,9 +31,16 @@ data class CurrentUser(
     val suspendedTenantName: String?,
     /** Las sedes que se le asignaron a Supervisión, por nombre; nulo para quien ve toda la empresa. */
     val sites: List<MeSite>?,
+    /**
+     * Las empresas que la persona audita como auditoría externa, por nombre.
+     * Con más de una, el portal de auditoría elige cuál consultar.
+     */
+    val auditTenants: List<AuditTenant>,
 )
 
 data class MeSite(val id: String, val name: String)
+
+data class AuditTenant(val id: String, val name: String)
 
 @RestController
 @RequestMapping("/api/v1")
@@ -67,6 +74,9 @@ class MeController(private val tenants: TenantRepository, private val policies: 
             } else {
                 null
             },
+            auditTenants = person.auditTenantIds.mapNotNull(tenants::find)
+                .map { AuditTenant(it.id.toString(), it.name) }
+                .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }),
         )
     }
 }

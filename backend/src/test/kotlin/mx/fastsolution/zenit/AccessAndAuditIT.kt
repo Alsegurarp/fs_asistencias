@@ -47,7 +47,11 @@ class AccessAndAuditIT : WorkdayTestBase() {
         assertTrue("detail" !in unavailableMail.whole())
         fun revoke() = call("PATCH", "/api/v1/users/$id", tenant.adminToken, """{"disabled":true}""")
         assertEquals(200, revoke().status)
-        assertEquals(409, inviteAuditor(other.adminToken).status)
+        // Otra empresa puede invitar a la misma auditoría externa; no a la misma persona como otra cuenta.
+        assertEquals(409, call("POST", "/api/v1/users", other.adminToken, """{"email":"$email","roles":["rh"]}""").status)
+        val elsewhere = inviteAuditor(other.adminToken)
+        assertEquals(201, elsewhere.status, elsewhere.toString())
+        assertTrue(elsewhere.at<String>("id") != id)
         val afterFailedDelivery = inviteAuditor()
         assertEquals(201, afterFailedDelivery.status, afterFailedDelivery.toString())
         assertEquals(id, afterFailedDelivery.at<String>("id"))
@@ -107,6 +111,70 @@ class AccessAndAuditIT : WorkdayTestBase() {
         assertEquals(401, call("GET", "/api/v1/audit-log", portal).status)
         assertEquals(200, call("PATCH", "/api/v1/users/${auditor.id}", company.adminToken, """{"disabled":true}""").status)
         assertEquals("none", call("GET", "/api/v1/me", portal).at<String>("access"))
+    }
+
+    @Test
+    fun `one external auditor audits several companies, one at a time and only their own`() {
+        val first = company()
+        val second = company()
+        val stranger = company()
+        val email = email("despacho")
+        val subject = subject()
+        val portal = token(subject, email, authorizedParty = "zenit-audit-portal")
+        fun accept(c: Company): Int {
+            val invite = call("POST", "/api/v1/users", c.adminToken, """{"email":"$email","roles":["auditor"],"externalAuditor":true}""")
+            assertEquals(201, invite.status, invite.toString())
+            val link = call("POST", "/api/v1/users/${invite.at<String>("id")}/audit-invitation", c.adminToken)
+            val reply = call("POST", "/api/v1/audit-invitations/accept", portal,
+                """{"token":"${link.at<String>("url").substringAfter("#invitacion=")}"}""")
+            assertEquals(200, reply.status, reply.toString())
+            assertEquals(c.id, reply.at<String>("tenantId"))
+            return reply.status
+        }
+        accept(first)
+        // Con una sola empresa no hace falta elegir.
+        assertEquals(first.id, call("GET", "/api/v1/me", portal).at<String>("tenant.id"))
+        accept(second)
+        fun me(tenant: String?) = call("GET", "/api/v1/me", portal, headers = listOfNotNull(tenant?.let { "Zenit-Tenant" to it }).toMap())
+        val undecided = me(null)
+        assertEquals("none", undecided.at<String>("access"))
+        assertEquals(setOf(first.id, second.id), undecided.list("auditTenants[*].id").toSet())
+        assertEquals(second.id, me(second.id).at<String>("tenant.id"))
+        assertEquals(listOf("auditor"), me(second.id).at<List<String>>("roles"))
+        // Una empresa que no audita, o un valor cualquiera, no abre nada.
+        assertEquals("none", me(stranger.id).at<String>("access"))
+        assertEquals("none", me("no-es-un-identificador").at<String>("access"))
+        val own = staffed(second, newSite(second))
+        val foreign = staffed(first, newSite(first))
+        val week = "/api/v1/employees/${own.employeeId}/attendance?week=$today"
+        assertEquals(200, call("GET", week, portal, headers = mapOf("Zenit-Tenant" to second.id)).status)
+        assertEquals(404, call("GET", week, portal, headers = mapOf("Zenit-Tenant" to first.id)).status)
+        assertEquals(404, call("GET", "/api/v1/employees/${foreign.employeeId}/attendance?week=$today", portal,
+            headers = mapOf("Zenit-Tenant" to second.id)).status)
+        assertEquals(403, call("GET", week, portal).status)
+        // El encabezado sólo lo lee el portal de auditoría: el portal de Zenit no elige empresa.
+        val web = token(subject, email)
+        assertEquals("none", call("GET", "/api/v1/me", web, headers = mapOf("Zenit-Tenant" to second.id)).at<String>("access"))
+        // Revocar en una empresa deja intacta la otra.
+        val secondId = call("GET", "/api/v1/users?q=${email.substringBefore('@')}", second.adminToken).list("items[*].id").single()
+        assertEquals(200, call("PATCH", "/api/v1/users/$secondId", second.adminToken, """{"disabled":true}""").status)
+        assertEquals(listOf(first.id), me(null).list("auditTenants[*].id"))
+        assertEquals("none", me(second.id).at<String>("access"))
+        assertEquals(first.id, me(first.id).at<String>("tenant.id"))
+    }
+
+    @Test
+    fun `an email of an ordinary account cannot become an external auditor elsewhere, nor the reverse`() {
+        val company = company()
+        val other = company()
+        val member = member(company, "rh")
+        assertEquals(409, call("POST", "/api/v1/users", other.adminToken,
+            """{"email":"${member.email}","roles":["auditor"],"externalAuditor":true}""").status)
+        val auditor = email("auditoria")
+        assertEquals(201, call("POST", "/api/v1/users", company.adminToken,
+            """{"email":"$auditor","roles":["auditor"],"externalAuditor":true}""").status)
+        assertEquals(409, call("POST", "/api/v1/users", other.adminToken, """{"email":"$auditor","roles":["supervisor"]}""").status)
+        assertEquals(409, call("POST", "/api/v1/users", company.adminToken, """{"email":"$auditor","roles":["rh"]}""").status)
     }
 
     private fun ids(reply: Reply): List<String> {

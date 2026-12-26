@@ -92,9 +92,35 @@ function api(string $route, array $params = [], ?array $form = null): array
     }
     $apiUrl = setting('ZENIT_API_URL') === 'http://backend:8080/api/v1'
         ? 'http://backend:8080/api/v1' : secureUrl('ZENIT_API_URL');
+    $empresa = $_SESSION['empresa'] ?? null;
     return requestJson($apiUrl . $route . '?' . query($params), [
         'Authorization: Bearer ' . $token,
+        // Quien audita varias empresas consulta una a la vez; el backend sólo la acepta si es suya.
+        ...(is_string($empresa) && esIdentificador($empresa) ? ['Zenit-Tenant: ' . $empresa] : []),
     ], $form, true);
+}
+
+/** «Manufacturas Demo, S.A.» → «manufacturas-demo-s-a»: sólo minúsculas, números y guiones. */
+function paraArchivo(string $texto): string
+{
+    return trim(preg_replace('/[^a-z0-9]+/', '-', strtr(mb_strtolower($texto),
+        ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n', '/' => '-'])), '-');
+}
+
+function esIdentificador(string $valor): bool
+{
+    return (bool) preg_match('/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iD', $valor);
+}
+
+/** Elige la empresa que se consulta y olvida lo recordado de la anterior. */
+function elegirEmpresa(?string $id): void
+{
+    unset($_SESSION['mesesConRegistros']);
+    if ($id === null) {
+        unset($_SESSION['empresa']);
+    } else {
+        $_SESSION['empresa'] = $id;
+    }
 }
 
 function storeTokens(array $tokens): void
@@ -160,7 +186,11 @@ function completeLogin(): never
     storeTokens($tokens);
     if ($attempt['invitation'] !== null) {
         try {
-            api('/audit-invitations/accept', [], ['token' => $attempt['invitation']]);
+            $aceptada = api('/audit-invitations/accept', [], ['token' => $attempt['invitation']]);
+            // Se abre la empresa que acaba de invitar, aunque la persona ya audite otras.
+            if (is_string($aceptada['tenantId'] ?? null) && esIdentificador($aceptada['tenantId'])) {
+                elegirEmpresa($aceptada['tenantId']);
+            }
         } catch (PortalError $error) {
             $_SESSION = [];
             if (in_array($error->getCode(), [403, 404], true)) {
