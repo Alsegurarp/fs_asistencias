@@ -31,7 +31,8 @@ object Conflicts {
     fun cardTaken() = Problems.conflict("card_taken", "Ya existe una tarjeta con ese número o con esa huella.")
 
     /**
-     * Un correo pertenece a una sola empresa. La respuesta no dice dónde está
+     * Un correo pertenece a una sola empresa, salvo auditoría externa, que puede
+     * repetirlo en varias. La respuesta no dice dónde está
      * ocupado: sólo que no se puede usar.
      */
     fun emailUnavailable() = Problems.conflict("email_unavailable", "Ese correo no se puede usar para una invitación.")

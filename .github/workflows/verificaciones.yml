@@ -52,6 +52,28 @@ jobs:
       - name: Pruebas del portal sin red
         run: docker run --rm --network none zenit-web-check pnpm test
 
+  portal-auditoria:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Levantar el portal de auditoría con datos de prueba
+        run: docker compose -f audit-portal/prueba/compose.yaml up --build --detach --wait
+      - name: Recorrer vistas, descargas y errores
+        # El certificado es el local de Caddy dentro del runner.
+        env:
+          NODE_TLS_REJECT_UNAUTHORIZED: "0"
+        run: node --test audit-portal/prueba/portal.test.mjs
+      - name: Sin avisos de PHP en el registro
+        run: |
+          docker compose -f audit-portal/prueba/compose.yaml logs audit-php > build-php.log 2>&1
+          if grep -E 'PHP (Warning|Notice|Deprecated|Fatal error|Parse error)' build-php.log; then exit 1; fi
+      - name: Limpiar contenedores
+        if: always()
+        run: docker compose -f audit-portal/prueba/compose.yaml down --volumes --remove-orphans
+
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 45

@@ -27,6 +27,8 @@ data class CurrentPerson(
      */
     val suspendedTenantName: String? = null,
     val auditPortalVerifiedEmail: String? = null,
+    /** Empresas vigentes que la persona audita como auditoría externa; puede ser más de una. */
+    val auditTenantIds: List<UUID> = emptyList(),
 ) : AuthenticatedPrincipal {
     override fun getName(): String = subject
 

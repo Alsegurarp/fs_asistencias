@@ -1,5 +1,6 @@
 package mx.fastsolution.zenit.user
 
+import mx.fastsolution.zenit.api.Conflicts
 import mx.fastsolution.zenit.api.PageKey
 import mx.fastsolution.zenit.api.TextSearch
 import mx.fastsolution.zenit.identity.Role
@@ -52,7 +53,19 @@ data class UserSummaryView(
  */
 @Repository
 class UserRepository(private val dsl: DSLContext) {
+    /**
+     * Auditoría externa puede repetir el correo en varias empresas; cualquier
+     * otra cuenta, no. Tampoco se mezclan: un correo de auditoría externa no
+     * es otra cuenta en otra empresa. El candado por correo pone en fila dos
+     * altas simultáneas del mismo correo.
+     */
     fun insertInvited(tenantId: UUID, id: UUID, email: String, displayName: String, externalAuditor: Boolean = false) {
+        dsl.execute("select pg_advisory_xact_lock(hashtext(?))", "tenant_user.email:$email")
+        val taken = dsl.fetchOne(
+            "select 1 as found from tenant_user where email = ? and (tenant_id = ? or external_auditor <> ? or not ?)",
+            email, tenantId, externalAuditor, externalAuditor,
+        ) != null
+        if (taken) throw Conflicts.emailUnavailable()
         dsl.execute(
             "insert into tenant_user (tenant_id, id, email, display_name, status, external_auditor) values (?, ?, ?, ?, 'invited', ?)",
             tenantId, id, email, displayName, externalAuditor,
@@ -66,8 +79,12 @@ class UserRepository(private val dsl: DSLContext) {
     fun findByEmail(tenantId: UUID, email: String): UserRow? =
         dsl.fetchOne("$SELECT where u.tenant_id = ? and u.email = ?", tenantId, email)?.let(::row)
 
-    /** La única búsqueda sin empresa: de ella sale la empresa de quien llama. */
-    fun findBySubject(subject: String): UserRow? = dsl.fetchOne("$SELECT where u.subject = ?", subject)?.let(::row)
+    /**
+     * La única búsqueda sin empresa: de ella sale la empresa de quien llama.
+     * Sólo auditoría externa tiene más de una fila, una por empresa.
+     */
+    fun findBySubject(subject: String): List<UserRow> =
+        dsl.fetch("$SELECT where u.subject = ? order by u.tenant_id", subject).map(::row)
 
     fun page(tenantId: UUID, filter: UserFilter, after: PageKey?, limit: Int): List<UserRow> {
         val sql = StringBuilder("$VIEW where u.tenant_id = ?")
@@ -132,8 +149,9 @@ class UserRepository(private val dsl: DSLContext) {
         dsl.execute(
             "update tenant_user set subject = ?, linked_at = now(), status = 'active', " +
                 "display_name = case when display_name = '' then ? else display_name end " +
-                "where email = ? and subject is null and status = 'invited' and audit_invitation_expires_at is null and not external_auditor",
-            subject, displayName, email,
+                "where email = ? and subject is null and status = 'invited' and audit_invitation_expires_at is null and not external_auditor " +
+                "and not exists (select 1 from tenant_user linked where linked.subject = ?)",
+            subject, displayName, email, subject,
         ) == 1
 
     fun issueAuditInvitation(tenantId: UUID, id: UUID, hash: String, expires: OffsetDateTime): Boolean =
@@ -163,7 +181,9 @@ class UserRepository(private val dsl: DSLContext) {
             "update tenant_user u set subject = ?, linked_at = now(), status = 'active', audit_invitation_hash = null " +
                 "where u.email = ? and u.subject is null and u.status = 'invited' and u.audit_invitation_hash = ? " +
                 "and u.audit_invitation_expires_at > now() " +
-                "and not exists (select 1 from tenant_user linked where linked.subject = ?) " +
+                // La misma identidad puede auditar otras empresas, pero no tener ahí otra cuenta.
+                "and not exists (select 1 from tenant_user linked where linked.subject = ? " +
+                "and (linked.tenant_id = u.tenant_id or not linked.external_auditor or not u.external_auditor)) " +
                 "and exists (select 1 from tenant t where t.id = u.tenant_id and t.status = 'active') " +
                 "and exists (select 1 from tenant_user_role r where r.tenant_id = u.tenant_id and r.user_id = u.id and r.role = 'auditor') " +
                 "returning u.tenant_id, u.id",

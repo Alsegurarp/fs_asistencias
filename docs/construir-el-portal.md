@@ -120,7 +120,7 @@ eso sólo la capa de mosaicos lleva `referrerPolicy:
 Diferencias con el lienzo:
 
 - **Dirección en vez de coordenadas (EMP-07):** la sede se ubica buscando su
-  dirección (`GET /places`, contrato 0.40.0) y afinando el punto en el mapa;
+  dirección (`GET /places`, contrato 0.41.0) y afinando el punto en el mapa;
   latitud y longitud quedan plegadas en «Ajustar coordenadas a mano». Una sede
   nueva empieza sin punto: antes traía uno supuesto en el centro de la Ciudad
   de México que se podía guardar sin querer. Se busca con el botón o Enter y

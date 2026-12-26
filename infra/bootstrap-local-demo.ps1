@@ -50,7 +50,7 @@ LOOP
  END IF;
  INSERT INTO tenant_user (tenant_id, id, email, display_name, status)
  VALUES (company, gen_random_uuid(), account.email, 'Demo ' || account.role, 'invited')
- ON CONFLICT (email) DO NOTHING;
+ ON CONFLICT (tenant_id, email) DO NOTHING;
  SELECT id INTO STRICT person FROM tenant_user WHERE email = account.email AND tenant_id = company;
  INSERT INTO tenant_user_role (tenant_id, user_id, role, granted_by)
  VALUES (company, person, account.role, 'local-demo-bootstrap') ON CONFLICT DO NOTHING;

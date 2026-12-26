@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Zenit API
-  version: 0.40.0
+  version: 0.41.0
   description: |
     Contrato del MVP de Zenit. Es la frontera entre el backend y sus canales:
     el portal web y la app Android. Describe el recorrido completo y el backend
@@ -475,6 +475,14 @@ paths:
         suspendida y la persona conservaba su acceso; sólo entonces
         `suspendedTenantName` trae el nombre de la empresa. La suspensión
         no devuelve ningún permiso: las demás rutas siguen respondiendo 403.
+
+        Desde 0.40.0, una persona de auditoría externa puede auditar varias
+        empresas con la misma cuenta; `auditTenants` las lista. Con más de
+        una, el portal de auditoría manda en cada petición el encabezado
+        `Zenit-Tenant` con la empresa que consulta. Sin él, o con una empresa
+        que la persona no audita, responde sin empresa ni roles. El
+        encabezado sólo elige entre sus empresas y sólo lo lee el cliente
+        zenit-audit-portal.
       x-roles: [operador_saas, admin_empresa, rh, supervisor, trabajador, auditor]
       responses:
         "200":
@@ -497,6 +505,7 @@ paths:
                 employeeId: null
                 access: active
                 suspendedTenantName: null
+                auditTenants: []
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -1792,9 +1801,13 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [accepted]
+                required: [accepted, tenantId]
                 properties:
                   accepted: {type: boolean}
+                  tenantId:
+                    type: string
+                    format: uuid
+                    description: Desde 0.40.0. La empresa de la invitación aceptada.
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1885,7 +1898,7 @@ paths:
       operationId: searchPlaces
       summary: Busca una dirección para poner el punto de una sede
       description: |
-        Desde 0.40.0. Busca en OpenStreetMap (Nominatim) y devuelve hasta
+        Desde 0.41.0. Busca en OpenStreetMap (Nominatim) y devuelve hasta
         cinco lugares con su punto. Se llama al pedirlo la persona, nunca
         mientras escribe: la política del buscador no permite autocompletar.
         Quien muestra los resultados debe mostrar «© OpenStreetMap».
@@ -5875,7 +5888,7 @@ components:
 
     CurrentUser:
       type: object
-      required: [userId, displayName, roles, tenant, employeeId, access, suspendedTenantName]
+      required: [userId, displayName, roles, tenant, employeeId, access, suspendedTenantName, auditTenants]
       properties:
         userId:
           type: string
@@ -5930,6 +5943,21 @@ components:
                   name:
                     type: string
             - type: "null"
+        auditTenants:
+          type: array
+          description: >-
+            Desde 0.40.0. Las empresas vigentes que la persona audita como
+            auditoría externa, por nombre. Vacío para las demás cuentas.
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name]
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
 
     BreakPolicy:
       type: string

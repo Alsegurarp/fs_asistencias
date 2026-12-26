@@ -1,5 +1,10 @@
 # Instrucciones para agentes
 
+## Pendientes y sugerencias
+
+- Antes de proponer o empezar trabajo, revisa [Estado y pendientes](docs/estado-y-pendientes.md): reúne lo que falta, lo que espera una decisión y las limitaciones conocidas.
+- Si encuentras un pendiente, una limitación o una sugerencia que no resuelves en tu cambio, agrégalo ahí en el mismo cambio, en la sección que corresponda, con el archivo o la decisión de la que depende.
+
 ## Catálogo de errores para soporte
 
 - Muestra únicamente `Error NNN` en los avisos del flujo de invitación y del portal de auditoría. Si hay un botón **Copiar código**, copia exactamente ese texto.
