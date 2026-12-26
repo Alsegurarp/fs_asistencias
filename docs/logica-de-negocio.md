@@ -289,7 +289,12 @@ recibe el veredicto y la precisión.
 ### Repetir un envío
 
 La misma clave de idempotencia devuelve el mismo recibo, sin guardar nada
-nuevo. La misma clave con otro sobre responde 409.
+nuevo. La misma clave con otro sobre responde 409. Vale también si los envíos
+llegan a la vez: el servidor los pone en fila por clave, uno se guarda y los
+demás reciben su recibo.
+
+Dos sobres distintos con el mismo consecutivo de una sesión, aunque lleguen a
+la vez, dejan un marcaje y un rechazo `session_invalid`.
 
 ## Jornada
 

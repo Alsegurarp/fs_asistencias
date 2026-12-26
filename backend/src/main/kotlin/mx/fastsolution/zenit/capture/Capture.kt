@@ -124,6 +124,16 @@ data class AttendanceEventView(
 
 @Repository
 class CaptureRepository(private val dsl: DSLContext) {
+    /**
+     * Pone en fila los sobres que traen la misma clave, hasta que termine la
+     * transacción. La clave puede acabar en dos tablas, marcajes o rechazos, y
+     * ninguna restricción única cubre las dos: por eso un candado y no sólo
+     * `on conflict`. Los sobres con otra clave no esperan.
+     */
+    fun lockKey(tenantId: UUID, idempotencyKey: UUID) {
+        dsl.execute("select pg_advisory_xact_lock(hashtextextended(?, 0))", "attendance_event.idempotency_key:$tenantId:$idempotencyKey")
+    }
+
     fun findEvent(tenantId: UUID, idempotencyKey: UUID): EventRow? =
         dsl.fetchOne("$EVENT where e.tenant_id = ? and e.idempotency_key = ?", tenantId, idempotencyKey)?.let(::event)
 
@@ -171,6 +181,13 @@ class CaptureRepository(private val dsl: DSLContext) {
             tenantId, sessionId, sequence,
         )?.let { it.get("observed_at", OffsetDateTime::class.java) to it.get("elapsed_realtime_ms", Number::class.java).toLong() }
 
+    /**
+     * Guarda el marcaje. Devuelve falso, sin guardar nada, si otro sobre tomó
+     * ese consecutivo de la sesión entre la consulta y este punto: la base
+     * espera a que el otro termine y la transacción sigue sana para guardar el
+     * rechazo. Sólo cubre esa restricción; cualquier otra violación sigue
+     * siendo un error.
+     */
     fun insertEvent(
         tenantId: UUID,
         id: UUID,
@@ -185,24 +202,26 @@ class CaptureRepository(private val dsl: DSLContext) {
         verdict: String,
         envelope: String,
         hash: String,
-    ) {
-        dsl.execute(
+    ): Boolean {
+        val saved = dsl.execute(
             "insert into attendance_event (tenant_id, id, idempotency_key, event_type, declared_type, outcome, observed_at, " +
                 "received_at, time_zone, elapsed_realtime_ms, device_id, device_mode, session_id, sequence, employee_id, card_id, " +
                 "card_scheme, site_id, location_verdict, accuracy_m, envelope, payload_sha256) values (?, ?, ?, ?, cast(? as text), ?, " +
                 "cast(? as timestamptz), cast(? as timestamptz), ?, cast(? as bigint), ?, ?, ?, ?, ?, ?, ?, cast(? as uuid), ?, " +
-                "cast(? as numeric), ?, ?)",
+                "cast(? as numeric), ?, ?) on conflict (tenant_id, session_id, sequence) do nothing",
             tenantId, id, payload.idempotencyKey, type, payload.declaredType, outcome, payload.observedAt, receivedAt,
             payload.timeZone, payload.elapsedRealtimeMs, device.id, device.mode, payload.sessionId, payload.sequence, employeeId,
             cardId, payload.cardScheme, siteId, verdict, payload.location?.accuracyMeters, envelope, hash,
         )
-        val sample = payload.location ?: return
+        if (saved == 0) return false
+        val sample = payload.location ?: return true
         dsl.execute(
             "insert into location_evidence (tenant_id, event_id, latitude, longitude, accuracy_m, captured_at, provider, mock) " +
                 "values (?, ?, cast(? as numeric), cast(? as numeric), cast(? as numeric), cast(? as timestamptz), cast(? as text), " +
                 "cast(? as boolean))",
             tenantId, id, sample.latitude, sample.longitude, sample.accuracyMeters, sample.capturedAt, sample.provider, sample.mock,
         )
+        return true
     }
 
     /** Si la semana de esa persona ya tiene un cierre vigente. */
@@ -318,6 +337,10 @@ class CaptureProcessor(
             return Processed(rejection(echoKey, code, message, echoObserved, receivedAt), created = false)
         }
 
+        // El mismo sobre puede llegar varias veces a la vez: el segundo espera aquí y luego encuentra el recibo del primero.
+        // Va antes de cualquier otro candado, siempre en ese orden, para que dos sobres no se bloqueen entre sí.
+        echoKey?.let { events.lockKey(tenantId, it) }
+
         if (jws == null || raw == null) return reject("payload_invalid", "El sobre no es un JWS con carga JSON.")
         val stored = devices.find(tenantId, device.id) ?: return reject("signature_invalid", "El dispositivo no existe.")
         if (jws.header.keyID != device.id.toString() || !DeviceKeys.verify(jws, DeviceKeys.parseStored(stored.publicJwk))) {
@@ -349,7 +372,7 @@ class CaptureProcessor(
             return reject("session_invalid", "La sesión excedió lo que vale sin conexión.")
         }
         if (events.sequenceTaken(tenantId, payload.sessionId, payload.sequence)) {
-            return reject("session_invalid", "Ese consecutivo ya se usó en la sesión.")
+            return reject("session_invalid", SEQUENCE_TAKEN)
         }
         if (Duration.between(payload.observedAt, receivedAt) > offline) {
             return reject("too_old", "El marcaje es más viejo de lo que se acepta.")
@@ -421,9 +444,11 @@ class CaptureProcessor(
 
         val eventId = UUID.randomUUID()
         val outcome = if (incidents.isEmpty()) "accepted" else "accepted_with_incident"
-        events.insertEvent(
+        val saved = events.insertEvent(
             tenantId, eventId, payload, decision.type, outcome, receivedAt, device, employee.id, card.id, site?.id, verdict, envelope, hash,
         )
+        // Otro sobre con el mismo consecutivo se guardó mientras se revisaba éste: el recibo es el mismo que en secuencia.
+        if (!saved) return reject("session_invalid", SEQUENCE_TAKEN)
         // Toda incidencia que se abre queda en la bitácora, la detecte la captura o el cierre.
         incidents.forEach {
             val incidentId = UUID.randomUUID()
@@ -495,6 +520,7 @@ class CaptureProcessor(
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
     private companion object {
+        const val SEQUENCE_TAKEN = "Ese consecutivo ya se usó en la sesión."
         val NO_KEY: UUID = UUID(0, 0)
         val NEVER_HELD = setOf("inventory", "assigned")
     }
