@@ -143,7 +143,14 @@ export type SiteDraft = { name: string; timeZone: string; latitude: string; long
 export function siteDraft(site: SiteSummary | null, timeZone: string): SiteDraft {
   return site
     ? { name: site.name, timeZone: site.timeZone, latitude: String(site.latitude), longitude: String(site.longitude), radiusMeters: String(site.radiusMeters), active: site.status === 'active' }
-    : { name: '', timeZone, latitude: '19.432608', longitude: '-99.133209', radiusMeters: '100', active: true }
+    : { name: '', timeZone, latitude: '', longitude: '', radiusMeters: '100', active: true }
+}
+
+/** El punto del borrador, o nulo si todavía no hay uno válido. Una sede nueva empieza sin punto. */
+export function sitePoint(draft: SiteDraft) {
+  const point = { latitude: Number(draft.latitude), longitude: Number(draft.longitude) }
+  if (!draft.latitude.trim() || !draft.longitude.trim() || !Number.isFinite(point.latitude) || !Number.isFinite(point.longitude)) return null
+  return Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180 ? point : null
 }
 
 /** Los errores de cada campo antes de mandar la sede; vacío si está bien. */

@@ -119,6 +119,15 @@ eso sólo la capa de mosaicos lleva `referrerPolicy:
 'strict-origin-when-cross-origin'`, que manda el origen sin la ruta.
 Diferencias con el lienzo:
 
+- **Dirección en vez de coordenadas (EMP-07):** la sede se ubica buscando su
+  dirección (`GET /places`, contrato 0.40.0) y afinando el punto en el mapa;
+  latitud y longitud quedan plegadas en «Ajustar coordenadas a mano». Una sede
+  nueva empieza sin punto: antes traía uno supuesto en el centro de la Ciudad
+  de México que se podía guardar sin querer. Se busca con el botón o Enter y
+  no al escribir, porque la [política de Nominatim](https://operations.osmfoundation.org/policies/nominatim/)
+  prohíbe autocompletar. El backend hace la consulta para respetar una por
+  segundo en toda la aplicación, guardar los resultados un día y poder cambiar
+  de servicio con `GEOCODING_URL`.
 - **Alto de «Sedes y zonas de marcaje»:** la sección toma el alto de su
   contenido (`Pane` con `grow`) y no el que le sobra a la página: debajo de la
   empresa y las políticas quedaba aplastada en una franja con desplazamiento
@@ -156,7 +165,7 @@ Usuarios y roles con Mi perfil (EMP-04, 05, 06, CTA-01, TEL-11). Retira
 | Pantalla | Qué es | Rutas que ya existen |
 | --- | --- | --- |
 | EMP-01 Configuración | Nombre, zona horaria, inicio de semana y cierre automático; cifras de sedes, personas y lectores; política de comida y reglas; sedes con su zona en un mapa | `GET/PATCH /tenant`, `GET /sites`, `GET /rule-sets` |
-| EMP-07 Editar sede | Nombre, zona horaria, punto en el mapa (arrastrable), latitud, longitud, radio, activa | `GET/POST/PATCH /sites` |
+| EMP-07 Editar sede | Nombre, zona horaria, dirección que se busca, punto en el mapa (arrastrable), coordenadas a mano (plegadas), radio, activa | `GET/POST/PATCH /sites`, `GET /places` |
 | EMP-02 y 08 Comida | Ver el cambio programado y cancelarlo; programar otro con motivo | `POST /tenant/break-policy-changes`, `…/{id}/cancellation` |
 | EMP-03 Reglas | Topes por año y reglas por día, de consulta | `GET /rule-sets` |
 | EMP-04 Usuarios | Cifras, pestañas por rol, estado, cuenta vinculada, expediente; el panel «Editar acceso» con rol, sedes de Supervisión, permiso de expediente, pedir contraseña nueva, soltar la liga y deshabilitar | `GET /users`, `GET /users/summary`, `PATCH /users/{id}`, `POST /users/{id}/password-change`, `POST /users/{id}/unlink`, `PUT /users/{id}/dossier-permission` |

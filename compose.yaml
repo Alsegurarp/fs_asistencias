@@ -166,6 +166,9 @@ services:
       API_PERSON_REQUESTS_PER_MINUTE: ${API_PERSON_REQUESTS_PER_MINUTE:-600}
       # Segundos entre revisiones del cierre programado.
       CLOSURES_SCHEDULE_CHECK_SECONDS: ${CLOSURES_SCHEDULE_CHECK_SECONDS:-60}
+      # Buscador de direcciones de las sedes. Con GEOCODING_URL vacía se apaga.
+      GEOCODING_URL: ${GEOCODING_URL-https://nominatim.openstreetmap.org/search}
+      GEOCODING_COUNTRIES: ${GEOCODING_COUNTRIES-mx}
     # Atiende con un rol que no es dueño de las tablas ni puede cambiarlas.
     volumes:
       - ./secrets/identity-admin:/run/identity-admin:ro
