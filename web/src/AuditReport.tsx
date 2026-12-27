@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Box, Button, Stack, TextField, Typography, useMediaQuery } from '@mui/material'
 import { api, ApiError, type Me, type Page } from './api'
 import { addDays, csv, timeIn, todayIn } from './attendanceModel'
-import { type AuditEntry, type AuditSummary, actionText, actorText, actorTypes, auditGroups } from './auditModel'
+import { type AuditEntry, type AuditSummary, actionText, actorText, actorTypes, auditCsvRows, auditGroups } from './auditModel'
 import { color, phoneQuery, shadow } from './design'
 import { type Picked, PersonPicker } from './DeviceForms'
 import { saveFile } from './files'
@@ -104,7 +104,7 @@ export function AuditReport({ me, context, section, screen }: Props) {
       </Box>
       <SelectBox name="accion" label="Acción" value={group.key} onChange={value => change({ accion: value || null })} options={auditGroups.map(item => ({ value: item.key, label: item.label }))} />
       <Box sx={{ minWidth: 240, flex: '1 1 240px', maxWidth: 360 }}>
-        <PersonPicker label="Persona" value={personId ? person || { id: personId, displayName: 'Persona elegida', externalId: '' } : null}
+        <PersonPicker asFilter label="Persona" value={personId ? person || { id: personId, displayName: 'Persona elegida', externalId: '' } : null}
           onChange={value => { setPerson(value); change({ persona: value?.id || null }) }} />
       </Box>
       {filtered && <Button variant="text" onClick={() => { setPerson(null); setParams({}, { replace: true }) }}>Quitar filtros</Button>}
@@ -133,7 +133,7 @@ export function AuditReport({ me, context, section, screen }: Props) {
         </Box>
       </Box>}
     </Pane>
-    <Typography sx={{ flex: 'none', fontSize: 12.5, color: color.muted }}>La bitácora no se puede editar; cada fila guarda su referencia. La lista completa sale en la vista previa.</Typography>
+    <Typography sx={{ flex: 'none', fontSize: 12.5, color: color.muted }}>La bitácora no se puede editar. La lista completa sale en la vista previa, para imprimir o descargar en CSV.</Typography>
     <Stack direction="row" sx={{ flex: 'none', justifyContent: 'flex-end', pb: 1 }}>
       <Button variant="contained" disabled={wrongRange || !summary.data?.total} onClick={() => change({ vista: 'previa' })}>Ver vista previa</Button>
     </Stack>
@@ -156,10 +156,7 @@ function AuditPreview({ me, scope, scopeText, total, from, to }: { me: Me; scope
   if (!all.data) return <Typography role="status" sx={{ color: color.muted }}>Cargando la bitácora completa…</Typography>
   const lines = entries.map(entry => [whenAt(entry.at, timeZone), actorText(entry), actionText(entry)])
   const generatedText = `${shortDay(dateInZone(generated, timeZone), true).replace(/^\S+ /, '')}, ${timeIn(generated, timeZone)}`
-  const downloadCsv = () => saveFile(new Blob([csv([
-    ['fecha_hora', 'zona_horaria', 'tipo_de_actor', 'quien', 'accion', 'codigo_de_accion', 'tipo_de_objeto', 'objeto', 'referencia'],
-    ...entries.map(entry => [entry.at, timeZone, entry.actor.type, actorText(entry), actionText(entry), entry.action, entry.target.type, entry.target.displayName || entry.target.id || '', entry.correlationId || entry.id]),
-  ])], { type: 'text/csv;charset=utf-8' }), `zenit-bitacora-${from}-${to}.csv`)
+  const downloadCsv = () => saveFile(new Blob([csv(auditCsvRows(entries, timeZone))], { type: 'text/csv;charset=utf-8' }), `zenit-bitacora-${from}-${to}.csv`)
   return <Stack spacing={1.5} sx={{ minHeight: 0 }}>
     <Stack direction="row" useFlexGap sx={{ gap: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>
       <FormatSwitch value={format} onChange={value => setFormat(value as 'pdf' | 'csv')} options={[{ key: 'pdf', label: 'PDF' }, { key: 'csv', label: 'CSV' }]} />
@@ -175,7 +172,7 @@ function AuditPreview({ me, scope, scopeText, total, from, to }: { me: Me; scope
           <thead><tr><th scope="col" style={{ width: '18%' }}>Fecha y hora</th><th scope="col" style={{ width: '22%' }}>Quién</th><th scope="col">Acción</th></tr></thead>
           <tbody>{lines.map((line, index) => <tr key={entries[index].id}>{line.map((cell, column) => <td key={column} className={column === 0 ? 'muted' : undefined}>{cell}</td>)}</tr>)}</tbody>
         </table>
-        <Box sx={{ mt: '12pt', fontSize: '7.5pt', color: '#5E6E89' }}>Registro sin ediciones posibles; cada fila guarda su referencia. Esta hoja se imprimió desde el portal.</Box>
+        <Box sx={{ mt: '12pt', fontSize: '7.5pt', color: '#5E6E89' }}>Registro sin ediciones posibles. Esta hoja se imprimió desde el portal.</Box>
       </ReportSheet>
       <Note>«Descargar PDF» abre la impresión del navegador: elige «Guardar como PDF». La hoja no queda registrada como descarga.</Note>
       <Stack direction="row" useFlexGap sx={{ gap: 1, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
@@ -184,7 +181,7 @@ function AuditPreview({ me, scope, scopeText, total, from, to }: { me: Me; scope
       </Stack>
     </> : <Box component="section" aria-labelledby="bitacora-csv" sx={{ background: color.white, borderRadius: '20px', boxShadow: shadow.card, p: '18px 20px', display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       <Typography component="h2" id="bitacora-csv" sx={{ fontSize: 15, fontWeight: 700 }}>CSV de la bitácora</Typography>
-      <Typography sx={{ fontSize: 14 }}>{entries.length.toLocaleString('es-MX')} {entries.length === 1 ? 'fila' : 'filas'}, una por acción, con la fecha y hora exacta, quién, la acción en palabras y su código, el objeto y su referencia.</Typography>
+      <Typography sx={{ fontSize: 14 }}>{entries.length.toLocaleString('es-MX')} {entries.length === 1 ? 'fila' : 'filas'}, una por acción: fecha, hora, quién la hizo, qué hizo en palabras, el registro que cambió y un folio para pedir ayuda a soporte.</Typography>
       <Box><Button variant="contained" onClick={downloadCsv}>Descargar CSV</Button></Box>
       <Typography sx={{ fontSize: 12.5, color: color.muted }}>Lo arma el portal con lo que devuelve la bitácora; no queda registrado como descarga.</Typography>
     </Box>}

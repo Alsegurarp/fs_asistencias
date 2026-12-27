@@ -78,6 +78,12 @@ class ExportCsvTest {
     }
 
     @Test
+    fun `the closing time has no fractions of a second`() {
+        assertEquals("2026-10-12T16:00:05Z", ExportCsv.closedAt(OffsetDateTime.parse("2026-10-12T10:00:05.123456-06:00")))
+        assertEquals("2026-10-12T16:00:00Z", ExportCsv.closedAt(OffsetDateTime.parse("2026-10-12T16:00:00Z")))
+    }
+
+    @Test
     fun `each retry waits twice as long as the one before, up to a limit`() {
         val worker = JobWorker(JobRepository(DSL.using(SQLDialect.POSTGRES)), emptyList(), JobProperties(backoffSeconds = 5))
 

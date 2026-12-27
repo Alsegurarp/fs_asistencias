@@ -136,12 +136,12 @@ class ExportsIT : WorkdayTestBase() {
         val start = "\"${slug(c)}\",$lastWeek,\"America/Mexico_City\",\"MX-LFT\",2"
         // Comillas dobladas, coma dentro de comillas y acentos intactos.
         assertEquals(
-            "$start,\"A-001\",\"Ana \"\"La Güera\"\" Núñez, hija\",\"$siteName\",1,480,0,480,0,objected,${closureOfAna["closedAt"]},${closureOfAna["hash"]}",
+            "$start,\"A-001\",\"Ana \"\"La Güera\"\" Núñez, hija\",\"$siteName\",1,480,0,480,0,objected,${ExportCsv.closedAt(java.time.OffsetDateTime.parse(closureOfAna["closedAt"].toString()))},${closureOfAna["hash"]}",
             lines[1],
         )
         // La fórmula sale como texto, con un apóstrofo delante.
         assertEquals(
-            "$start,\"A-002\",\"'=SUMA(1;1)\",\"\",1,540,0,480,60,,${closureOfFormula["closedAt"]},${closureOfFormula["hash"]}",
+            "$start,\"A-002\",\"'=SUMA(1;1)\",\"\",1,540,0,480,60,,${ExportCsv.closedAt(java.time.OffsetDateTime.parse(closureOfFormula["closedAt"].toString()))},${closureOfFormula["hash"]}",
             lines[2],
         )
         assertFalse("A-003" in file.body)
