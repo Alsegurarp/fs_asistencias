@@ -120,7 +120,7 @@ function vistaMarcajes(DateTimeZone $zona): array
         'columnas' => ['Fecha', 'Hora', 'Empleado', 'Sede', 'Acción', 'Medio', 'Estado', ''],
         'ordenes' => [
             fn ($e) => $e['observedAt'],
-            fn ($e) => local($e['observedAt'], $zona)->format('H:i:s'),
+            fn ($e) => horaDeMarcaje($e, $zona)->format('H:i:s'),
             fn ($e) => nombreEmpleado($e['employeeId']),
             fn ($e) => nombreSede($e['siteId']),
             fn ($e) => etiqueta(ACCIONES, $e['type']),
@@ -129,9 +129,9 @@ function vistaMarcajes(DateTimeZone $zona): array
         ],
         'ordenInicial' => [0, 'desc'],
         'fila' => function (array $e) use ($zona, $filtros, $estado): array {
-            $hora = local($e['observedAt'], $zona);
+            $hora = horaDeMarcaje($e, $zona);
             return [
-                $hora->format('d/m/Y'), $hora->format('H:i'),
+                $hora->format('d/m/Y'), $hora->format('H:i') . otraZona($hora, $zona),
                 celda(nombreEmpleado($e['employeeId']), enlace(['vista' => 'empleado', 'employeeId' => $e['employeeId'],
                     'from' => $filtros['from'], 'to' => $filtros['to']])),
                 nombreSede($e['siteId']), etiqueta(ACCIONES, $e['type']), medio($e, false), $estado($e),
@@ -139,10 +139,10 @@ function vistaMarcajes(DateTimeZone $zona): array
             ];
         },
         // El archivo es la evidencia: lleva también el número de empleado, la tarjeta y el folio.
-        'exportar' => ['Fecha', 'Hora', 'Empleado', 'No. de empleado', 'Sede', 'Acción', 'Medio', 'Estado', 'Folio'],
+        'exportar' => ['Fecha', 'Hora', 'Zona horaria', 'Empleado', 'No. de empleado', 'Sede', 'Acción', 'Medio', 'Estado', 'Folio'],
         'archivo' => function (array $e) use ($zona, $estado): array {
-            $hora = local($e['observedAt'], $zona);
-            return [$hora->format('d/m/Y'), $hora->format('H:i'), nombreEmpleado($e['employeeId']), numeroEmpleado($e['employeeId']),
+            $hora = horaDeMarcaje($e, $zona);
+            return [$hora->format('d/m/Y'), $hora->format('H:i'), zonaLegible($hora->getTimezone()), nombreEmpleado($e['employeeId']), numeroEmpleado($e['employeeId']),
                 nombreSede($e['siteId']), etiqueta(ACCIONES, $e['type']), medio($e, true), $estado($e)['texto'], folio($e['id'])];
         },
         'descripcion' => [
@@ -150,6 +150,7 @@ function vistaMarcajes(DateTimeZone $zona): array
             'Filtro de sede' => $filtros['siteId'] ? nombreSede($filtros['siteId']) : 'Todas',
             'Filtro de acción' => etiqueta(ACCIONES, $filtros['accion']) ?: 'Todas',
             'Sólo con incidencia' => $filtros['incidencias'] ? 'Sí' : 'No',
+            'Hora de cada marcaje' => 'La de la sede donde se registró',
         ],
     ];
 }
@@ -178,8 +179,8 @@ function vistaMarcaje(DateTimeZone $zona): array
     if ($evento === null) {
         throw new PortalError('El marcaje no está disponible.', 404);
     }
-    $observado = local($evento['observedAt'], $zona);
-    $recibido = local($evento['receivedAt'], $zona);
+    $observado = horaDeMarcaje($evento, $zona);
+    $recibido = local($evento['receivedAt'], $observado->getTimezone());
     $retraso = intdiv((int) $evento['delaySeconds'], 60);
     $incidencias = array_map(fn ($inc) => filaIncidencia(api('/incidents/' . identifier($inc)), $zona, $filtros),
         $evento['incidentIds']);
@@ -191,6 +192,7 @@ function vistaMarcaje(DateTimeZone $zona): array
             'Empleado' => nombreEmpleado($evento['employeeId']) . (numeroEmpleado($evento['employeeId']) !== ''
                 ? ' · No. ' . numeroEmpleado($evento['employeeId']) : ''),
             'Sede' => nombreSede($evento['siteId']),
+            'Zona horaria' => zonaLegible($observado->getTimezone()) . ', la de la sede',
             'Acción' => etiqueta(ACCIONES, $evento['type']),
             'Medio' => medio($evento, true),
             'Ubicación' => etiqueta(UBICACIONES, $evento['locationVerdict']),
@@ -221,8 +223,9 @@ function filaIncidencia(array $inc, DateTimeZone $zona, array $filtros): array
     $resolucion = $inc['resolution'] ?? null;
     $ajuste = $resolucion['adjustment'] ?? null;
     $decision = etiqueta(DECISIONES, $resolucion['decision'] ?? null) . ($ajuste ? ' · ' . etiqueta(AJUSTES, $ajuste['kind']) : '');
+    $ocurrio = local($inc['occurredAt'] ?? $inc['openedAt'], zonaDeSede($inc['siteId'] ?? null, $zona));
     return [
-        local($inc['occurredAt'] ?? $inc['openedAt'], $zona)->format('d/m/Y H:i'),
+        $ocurrio->format('d/m/Y H:i') . otraZona($ocurrio, $zona),
         $inc['employeeId'] ? celda($inc['employeeName'] ?: nombreEmpleado($inc['employeeId']), enlace(['vista' => 'empleado',
             'employeeId' => $inc['employeeId'], 'from' => $filtros['from'] ?? null, 'to' => $filtros['to'] ?? null]))
             : celda($inc['employeeName'] ?? 'Persona no registrada'),

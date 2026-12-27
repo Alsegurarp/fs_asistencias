@@ -8,8 +8,10 @@ import {
 import { color } from './design'
 import { DoneMark } from './Icons'
 import { zonedInstants } from './incidentModel'
+import { useSiteZone } from './personnelData'
 import { initials } from './Shell'
 import { Badge, Note, SidePanel } from './ui'
+import { markClock, markClockText, markDay, zoneLegend, zoneName } from './zones'
 
 const tabs = [{ key: 'semana', label: 'Semana' }, { key: 'marcajes', label: 'Marcajes' }, { key: 'cierres', label: 'Cierres y acuses' }]
 /** Semanas de cierres que consulta la ficha: la elegida y las cinco anteriores. */
@@ -59,6 +61,7 @@ function Loading({ children }: { children: string }) {
 function WeekTab({ week, loading, row, rule, schedule, today, marks, siteName }: {
   week?: PersonWeek; loading: boolean; row?: WeekRow; rule: RuleSet | null; schedule?: Schedule; today: string; marks?: Mark[]; siteName: (id: string | null) => string | undefined
 }) {
+  const siteZone = useSiteZone()
   if (loading || !week) return <Loading>Cargando la semana…</Loading>
   const current = weekContains(week.weekStart, today)
   const onShift = row?.today ? row.today.state === 'on_shift' || row.today.state === 'on_break'
@@ -96,7 +99,7 @@ function WeekTab({ week, loading, row, rule, schedule, today, marks, siteName }:
       </Box>)}
     </Box> : <Typography sx={{ fontSize: 13, color: color.muted }}>Sin marcas ni horario en esta semana.</Typography>}
     {first && <Box sx={{ background: color.rowHover, borderRadius: '14px', p: '10px 12px', fontSize: 12, color: color.muted, lineHeight: 1.5 }}>
-      <Box component="strong" sx={{ color: color.ink }}>Evidencia de hoy:</Box> {markTypes[first.type].toLowerCase()} {timeIn(first.observedAt, week.timeZone)} · {deviceText(first, siteName)} · {markEvidence(first).charAt(0).toLowerCase() + markEvidence(first).slice(1)}
+      <Box component="strong" sx={{ color: color.ink }}>Evidencia de hoy:</Box> {markTypes[first.type].toLowerCase()} {markClockText(markClock(first.observedAt, siteZone(first.siteId), week.timeZone))} · {deviceText(first, siteName)} · {markEvidence(first).charAt(0).toLowerCase() + markEvidence(first).slice(1)}
     </Box>}
     <Typography sx={{ fontSize: 12, color: color.subtle }}>
       Calculada con reglas laborales {rule ? rule.validFrom.slice(0, 4) : ''}, versión {week.ruleSet.version} · {closure}.
@@ -117,6 +120,7 @@ function Tile({ value, label, divided }: { value: string; label: string; divided
 }
 
 function Marks({ marks, incidents, loading, error, timeZone, siteName }: { marks?: Mark[]; incidents?: WeekRow['openIncidents']; loading: boolean; error: Error | null; timeZone: string; siteName: (id: string | null) => string | undefined }) {
+  const siteZone = useSiteZone()
   if (error) return <Note tone="error">No pudimos cargar los marcajes. {error.message}</Note>
   if (loading || !marks) return <Loading>Cargando los marcajes…</Loading>
   const sorted = [...marks].sort((a, b) => b.observedAt.localeCompare(a.observedAt))
@@ -124,10 +128,15 @@ function Marks({ marks, incidents, loading, error, timeZone, siteName }: { marks
   const minutes = sorted.map(mark => `${dayOf(mark.observedAt, timeZone)} ${timeIn(mark.observedAt, timeZone)}`)
   const shared = (index: number) => minutes.filter(minute => minute === minutes[index]).length > 1
   return <>
-    <Typography sx={{ fontSize: 13, color: color.muted }}>{sorted.length === 1 ? '1 marca' : `${sorted.length} marcas`} de la semana con su evidencia.</Typography>
+    <Typography sx={{ fontSize: 13, color: color.muted }}>{sorted.length === 1 ? '1 marca' : `${sorted.length} marcas`} de la semana con su evidencia. {zoneLegend(timeZone)}</Typography>
     {sorted.length > 0 && <Box component="ul" aria-label="Marcajes de la semana" sx={{ listStyle: 'none', m: 0, p: 0 }}>
       {sorted.map((mark, index) => <Box component="li" key={mark.id} sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start', py: 1.25, fontSize: 13, borderBottom: index < sorted.length - 1 ? `1px solid ${color.lineSoft}` : 0 }}>
-        <Box sx={{ width: 56, flex: 'none', color: color.muted }}>{shortDay(dayOf(mark.observedAt, timeZone))}<Box sx={{ fontSize: 15, fontWeight: 600, color: color.ink }}>{timeIn(mark.observedAt, timeZone, shared(index))}</Box></Box>
+        {(() => {
+          const clock = markClock(mark.observedAt, siteZone(mark.siteId), timeZone, shared(index))
+          return <Box sx={{ width: 56, flex: 'none', color: color.muted }}>{shortDay(markDay(mark.observedAt, siteZone(mark.siteId), timeZone))}
+            <Box sx={{ fontSize: 15, fontWeight: 600, color: color.ink }}>{clock.time}</Box>
+            {clock.zone && <Box sx={{ fontSize: 11 }}>hora de {zoneName(clock.zone)}</Box>}</Box>
+        })()}
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Box>{markTypes[mark.type]} · {deviceText(mark, siteName)}</Box>
           <Box sx={{ color: color.muted }}>{markEvidence(mark)}</Box>

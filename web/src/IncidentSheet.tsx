@@ -9,7 +9,9 @@ import { type Incident, dateInZone, resolutionBody, zonedInstants } from './inci
 import { adjustmentText, dayMarks, incidentDay, incidentIcons, incidentTitle, outcomes, severityOf } from './incidentsView'
 import { allPages } from './lists'
 import { roleLabel } from './sections'
+import { useSiteZone } from './personnelData'
 import { Badge, IconTile, Note, SidePanel, toneText } from './ui'
+import { markClock, markClockText, zoneName } from './zones'
 
 type Assignee = { id: string; displayName: string | null; roles: string[] }
 type Props = { id: string; me: Me; today: string; siteName: (id: string | null) => string | undefined; onClose: () => void; onChanged: () => void }
@@ -115,6 +117,7 @@ function AssigneeSelect({ labelledBy, incident, me, options, loading, pending, o
 function DayMarks({ marks, missingExit, incident, timeZone, siteName, loading, week }: {
   marks: Mark[]; missingExit: boolean; incident: Incident; timeZone: string; siteName: (id: string | null) => string | undefined; loading: boolean; week?: string
 }) {
+  const siteZone = useSiteZone()
   return <Box sx={{ background: color.rowHover, borderRadius: '14px', p: '12px 14px' }}>
     <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 1, mb: 1 }}>
       <Typography component="h3" sx={{ fontSize: 13, fontWeight: 600 }}>Marcas del día</Typography>
@@ -127,7 +130,7 @@ function DayMarks({ marks, missingExit, incident, timeZone, siteName, loading, w
             const opened = incident.eventIds.includes(mark.id)
             return <Box component="li" key={mark.id} sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1 }}>
               <Box aria-hidden="true" sx={{ width: 9, height: 9, borderRadius: '50%', background: opened ? color.error : color.accent }} />
-              <Box component="strong" sx={{ minWidth: 58 }}>{markTypes[mark.type]}</Box>{timeIn(mark.observedAt, timeZone)}
+              <Box component="strong" sx={{ minWidth: 58 }}>{markTypes[mark.type]}</Box>{markClockText(markClock(mark.observedAt, siteZone(mark.siteId), timeZone))}
               <Box component="span" sx={{ color: color.muted }}>· {deviceText(mark, siteName)} · {markEvidence(mark).toLowerCase()}{opened ? ' · abrió la incidencia' : ''}</Box>
             </Box>
           })}
@@ -145,6 +148,7 @@ const labelSx = { display: 'flex', flexDirection: 'column', gap: 0.5, fontSize: 
 function ResolveForm({ formId, incident, day, marks, timeZone, onResolved, onConflict }: {
   formId: string; incident: Incident; day: string; marks: Mark[]; timeZone: string; onResolved: (updated: Incident) => void; onConflict: () => void
 }) {
+  const siteZone = useSiteZone()
   const missingPair = incident.type === 'missing_pair'
   const [decision, setDecision] = useState(missingPair ? 'adjusted' : 'justified')
   const [kind, setKind] = useState('add_event')
@@ -194,7 +198,7 @@ function ResolveForm({ formId, incident, day, marks, timeZone, onResolved, onCon
         <Box component="label" sx={{ ...labelSx, flex: '1 1 130px' }}>Fecha
           <Box component="input" type="date" name="date" value={date} required onChange={event => setDate((event.target as HTMLInputElement).value)} sx={fieldSx} />
         </Box>
-        <Box component="label" sx={{ ...labelSx, flex: '1 1 100px' }}>Hora
+        <Box component="label" sx={{ ...labelSx, flex: '1 1 100px' }}>Hora de {zoneName(timeZone)}
           <Box component="input" type="time" name="time" value={time} required onChange={event => setTime((event.target as HTMLInputElement).value)} sx={fieldSx} />
         </Box>
         {candidates.length > 1 ? <Box component="label" sx={{ ...labelSx, flex: '1 1 100%' }}>La hora se repite por el cambio de horario: elige cuál
@@ -208,7 +212,7 @@ function ResolveForm({ formId, incident, day, marks, timeZone, onResolved, onCon
         <Box component="select" name="eventId" defaultValue={incident.eventIds.find(eventId => marks.some(mark => mark.id === eventId)) || ''} required sx={fieldSx}
           aria-invalid={!!fieldError('resolution.adjustment.eventId')}>
           <option value="">Elige la marca</option>
-          {marks.map(mark => <option key={mark.id} value={mark.id}>{markTypes[mark.type]} {timeIn(mark.observedAt, timeZone)}</option>)}
+          {marks.map(mark => <option key={mark.id} value={mark.id}>{markTypes[mark.type]} {markClockText(markClock(mark.observedAt, siteZone(mark.siteId), timeZone))}</option>)}
         </Box>
       </Box>}
     </Stack>}

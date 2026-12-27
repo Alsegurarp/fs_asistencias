@@ -87,7 +87,7 @@ function accionEnFrase(array $entrada, DateTimeZone $zona): string
         'user.enabled' => "Habilitó el acceso$de",
         'user.unlinked' => "Soltó la liga con la cuenta$de",
         'user.password_change_required' => "Pidió una contraseña nueva$a",
-        // Acciones del portal de auditoría, que el portal de Zenit todavía no traduce.
+        // Acciones del portal de auditoría; el portal de Zenit usa las mismas frases (web/src/auditModel.ts).
         'user.external_auditor_selected', 'user.audit_reinvited' => 'Invitó como auditor externo a ' . $nombre('una persona'),
         'user.audit_invitation_issued' => 'Generó el enlace de auditoría' . $a . (($m['emailSent'] ?? '') === 'true' ? ' y lo envió por correo' : ''),
         'user.audit_invitation_accepted' => 'Aceptó la invitación de auditoría',

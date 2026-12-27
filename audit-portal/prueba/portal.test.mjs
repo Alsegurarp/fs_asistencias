@@ -125,6 +125,18 @@ test('marcajes: 10 por página, se cambia a 25 y el orden se aplica a todo el li
   assert.ok(tabla.every(f => f[5] === 'Tarjeta'), 'El medio en la tabla es sólo «Tarjeta»')
 })
 
+test('cada marcaje va en la hora de su sede y la pantalla y la descarga dicen qué hora se usa', async () => {
+  const sede = n => `5ede0000-0000-4000-8000-${String(n).padStart(12, '0')}`
+  const { html } = await pagina(`?vista=marcajes&siteId=${sede(2)}`)
+  assert.match(html, /Hora de la empresa: Tiempo del centro de México; cada marcaje, en la hora de su sede/)
+  const otra = filas(html)
+  const misma = filas((await pagina(`?vista=marcajes&siteId=${sede(1)}`)).html)
+  assert.ok(otra.length && otra.every(f => /^\d{2}:\d{2} \(Tiempo del sureste de México\)$/.test(f[1])), 'La sede en otra zona lo dice')
+  assert.ok(misma.length && misma.every(f => /^\d{2}:\d{2}$/.test(f[1])), 'La sede en la zona de la empresa no agrega nada')
+  const csv = await (await pedir(`?vista=marcajes&siteId=${sede(2)}&descargar=csv`)).text()
+  for (const texto of ['Zona horaria de la empresa', 'Hora de cada marcaje', 'Tiempo del sureste de México']) assert.ok(csv.includes(texto), `El CSV trae ${texto}`)
+})
+
 test('el detalle de un marcaje y el concentrado del empleado se abren desde la tabla', async () => {
   const { html } = await pagina('?vista=marcajes')
   const detalle = html.match(/href="(\?[^"]*vista=marcaje&amp;[^"]*)"/)[1].replaceAll('&amp;', '&')

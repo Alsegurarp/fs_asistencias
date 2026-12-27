@@ -350,7 +350,8 @@ Lo primero es `GET /api/v1/me`:
 | Roles de empresa | El menú que corresponde a sus roles, con el nombre de la empresa |
 
 Una persona puede tener varios roles: el menú es la unión de lo que cada uno
-permite. `tenant.breakPolicy` y `tenant.timeZone` se usan en todo el portal.
+permite. `tenant.breakPolicy` y `tenant.timeZone` se usan en todo el portal;
+cada marca, en cambio, se muestra en la hora de su sede (`web/src/zones.ts`).
 Si `tenant.upcomingBreakPolicy` no es nulo, el portal avisa a todos los roles
 de la empresa qué cambia con la comida y desde qué día: en el banner del Panel,
 en la campana y, en las demás pantallas, arriba del contenido.

@@ -125,7 +125,7 @@ it('muestra la semana de cada persona como la calcula el servidor', async () => 
   await render()
   expect(container.querySelector('h1')?.textContent).toBe('Asistencia · reglas 2026: 48 h ordinarias y hasta 9 h extra por semana')
   expect(text()).toContain('2 – 8 nov 2026')
-  expect(container.querySelector('h2')?.textContent).toBe('42 personas · lunes a jueves completos, viernes en curso')
+  expect(container.querySelector('h2')?.textContent).toBe('42 personas · lunes a jueves completos, viernes en curso · hora de Ciudad de México')
   expect(cells()).toEqual([
     ['Ana Torres 0187', 'Bodega Norte', 'Matutino 6 días', '32:00 / 48', '3:10 / 9', 'En turno 07:58', 'Extra 3 de 4 días'],
     ['Luis Hernández 0114', 'Matriz Centro', 'Oficina L–V', '24:00 / 48', '0:00', 'Salió 09:00', 'Tramo sin salidaFalta un marcaje'],
@@ -182,6 +182,21 @@ it('cambia de semana; en una semana pasada no hay «hoy» ni se puede ir al futu
   expect([...container.querySelectorAll('th')].map(th => th.textContent)).not.toContain('Hoy')
   expect(container.querySelector('h2')?.textContent).toContain('semana terminada')
   expect(container.querySelector<HTMLButtonElement>('button[aria-label="Semana siguiente"]')!.disabled).toBe(false)
+})
+
+it('cada marca se ve en la hora de la sede donde se grabó y dice la zona si no es la de la empresa', async () => {
+  server.handler = path => new URL(path, 'http://zenit.test').pathname === '/sites'
+    ? Promise.resolve({ items: [{ ...sites[0], timeZone: 'America/Mexico_City' }, { ...sites[1], timeZone: 'America/Tijuana' }], nextCursor: null })
+    : defaultServer(path)
+  await render()
+  const name = [...container.querySelectorAll<HTMLAnchorElement>('tbody a')].find(link => link.textContent === 'Ana Torres')!
+  await act(async () => name.click())
+  await waitFor(() => !!document.querySelector('[role="tablist"]') && text().includes('Lun, 2 nov'))
+  const sheet = document.querySelector('section[aria-labelledby] [role="tablist"]')!.closest('section')!
+  await waitFor(() => sheet.textContent!.includes('Evidencia de hoy: entrada 05:58, hora de Tijuana'))
+  await click('Marcajes')
+  expect(sheet.textContent).toContain('Cada marca va en la hora de la sede donde se grabó; días, semanas y totales, en hora de Ciudad de México.')
+  expect([...sheet.querySelectorAll('li')].map(li => li.textContent?.split('Entrada')[0].split('Salida')[0])).toEqual(['vie 605:58hora de Tijuana', 'mar 315:02hora de Tijuana'])
 })
 
 it('abre la ficha con la semana día por día, sus marcajes y sus cierres', async () => {

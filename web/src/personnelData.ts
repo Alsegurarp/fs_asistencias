@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useQuery, type useQueryClient } from '@tanstack/react-query'
 import { ApiError, type Site } from './api'
 import { allPages } from './lists'
@@ -22,4 +23,13 @@ export function problemText(error: unknown, fallback: string) {
 /** Invalida lo que cambia cuando cambia una persona: la lista, sus conteos, su ficha y la asistencia. */
 export function refreshPeople(cache: ReturnType<typeof useQueryClient>) {
   for (const key of ['employees', 'employee', 'employee-summary', 'schedule-assignments', 'cards', 'card-summary', 'attendance-weeks', 'attendance-summary']) void cache.invalidateQueries({ queryKey: [key] })
+}
+
+/** La zona horaria de una sede, para mostrar cada marca en la hora de la sede donde se grabó. */
+export function useSiteZone() {
+  const sites = useSites()
+  return useMemo(() => {
+    const zones = new Map((sites.data || []).map(site => [site.id, site.timeZone]))
+    return (id: string | null | undefined) => (id ? zones.get(id) : undefined)
+  }, [sites.data])
 }

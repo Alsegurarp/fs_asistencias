@@ -187,7 +187,10 @@ recibe 429, lo que toca es revisar un ciclo sin pausa.
 ## Fechas y zonas horarias
 
 - El servidor responde instantes en UTC. Mostrarlos en la zona de la empresa,
-  que viene en `tenant.timeZone`, no en la del navegador.
+  que viene en `tenant.timeZone`, no en la del navegador. La excepción es la
+  hora de cada marca: va en la zona de la sede donde se grabó (`siteId` →
+  `timeZone` de `GET /sites`) y dice su zona cuando no coincide con la de la
+  empresa. Días, semanas y totales se cuentan siempre en la de la empresa.
 - Donde se pide una semana, sirve cualquier fecha de esa semana: el servidor
   la ajusta al día en que la empresa empieza su semana. La respuesta trae el
   inicio real en `weekStart`.

@@ -95,7 +95,7 @@ export function Shell({ me, email, groups, firstPath, context, onSignOut, notice
       {hasMenu && !phone && !hidden && <Box component="aside" id={sideId} sx={{ flex: '0 0 232px', height: '100%', overflow: 'auto', background: color.white, borderRight: `1px solid ${color.line}`, p: '14px 10px', display: 'flex', flexDirection: 'column', gap: 1 }}>
         <SideNav groups={groups} active={active} firstPath={firstPath} counts={counts} label={me.tenant ? 'Secciones del portal' : 'Secciones de la consola'} />
         <Box sx={{ mt: 'auto', display: 'flex', flexDirection: 'column', gap: 1, p: '10px 4px 0', borderTop: `1px solid ${color.lineSoft}` }}>
-          <ConnectionStatus />
+          <ConnectionStatus timeZone={me.tenant?.timeZone} />
           <InstallButton />
         </Box>
       </Box>}

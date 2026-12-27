@@ -2,19 +2,23 @@ import { useId, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Box, Button, ButtonBase, Drawer, Stack, Typography } from '@mui/material'
 import { color, gradient, shadow } from './design'
+import { zoneName } from './zones'
 import { Icon, ZenitMark } from './Icons'
 import { dismissInstall, installDismissed, useDataTime, useInstall, useOnline } from './offline'
 
-/** Hora local de los datos más recientes, como «10:42». */
-function clock(time: number | null) {
-  return time ? new Date(time).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false }) : null
+/**
+ * Hora de los datos más recientes, como «10:42», en la zona de la empresa
+ * (la misma de todo el portal); sin empresa, en la del navegador.
+ */
+export function clock(time: number | null, timeZone?: string) {
+  return time ? new Date(time).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...(timeZone ? { timeZone } : {}) }) : null
 }
 
 /** «En línea · datos de las 10:42», al pie del menú lateral. */
-export function ConnectionStatus() {
+export function ConnectionStatus({ timeZone }: { timeZone?: string }) {
   const online = useOnline()
-  const time = clock(useDataTime())
-  return <Box role="status" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 12, color: color.muted, px: 1 }}>
+  const time = clock(useDataTime(), timeZone)
+  return <Box role="status" title={time && timeZone ? `Hora de ${zoneName(timeZone)}` : undefined} sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 12, color: color.muted, px: 1 }}>
     <Box component="span" aria-hidden="true" sx={{ width: 8, height: 8, flex: 'none', borderRadius: '50%', background: online ? color.okMark : color.warnInk }} />
     {online ? 'En línea' : 'Sin conexión'}{time ? ` · datos de las ${time}` : ''}
   </Box>

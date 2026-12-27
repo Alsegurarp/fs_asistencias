@@ -14,6 +14,7 @@ import { PageHeader } from './Shell'
 import type { Section, Screen } from './sections'
 import { Icon } from './Icons'
 import { Badge, FilterChip, IconButton, visuallyHidden, Note, OutlineButton, Pager, Pane, SearchBox, SelectBox, SkeletonRows, WeekNav, clickRow, tableSx, toneText } from './ui'
+import { zoneName } from './zones'
 
 const pageSize = 25
 const filters: { slug: string; attention: Attention; label: string; short: string; today?: boolean }[] = [
@@ -197,7 +198,7 @@ export function Attendance({ me, context, section, screens, screen }: Props) {
           pager={<Pager text={pageText} hasPrevious={cursors.length > 1} hasNext={!!list.data?.nextCursor} onPrevious={() => setPages({ scope, cursors: cursors.slice(0, -1) })}
             onNext={() => setPages({ scope, cursors: [...cursors, list.data!.nextCursor!] })} />} onOpen={open}
           filtered={!!(filter || query || siteId)} onClear={clearFilters} />
-      : <Pane titleId="asistencia-tabla" title={loading ? 'Cargando la semana…' : titleCount} detail={!loading && weekStart ? weekProgress(weekStart, today) : undefined}
+      : <Pane titleId="asistencia-tabla" title={loading ? 'Cargando la semana…' : titleCount} detail={!loading && weekStart ? `${weekProgress(weekStart, today)} · hora de ${zoneName(timeZone)}` : undefined}
           actions={<ColumnsMenu columns={columns} onToggle={toggleColumn} />}
           footer={<Pager text={loading ? '' : pageText} hasPrevious={cursors.length > 1} hasNext={!!list.data?.nextCursor}
             onPrevious={() => setPages({ scope, cursors: cursors.slice(0, -1) })} onNext={() => setPages({ scope, cursors: [...cursors, list.data!.nextCursor!] })} />}>

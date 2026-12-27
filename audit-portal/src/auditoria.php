@@ -163,6 +163,29 @@ function local(string $instante, DateTimeZone $zona): DateTimeImmutable
     return (new DateTimeImmutable($instante))->setTimezone($zona);
 }
 
+/** La zona de la sede; sin sede o con una zona que no se reconoce, la de la empresa. */
+function zonaDeSede(?string $id, DateTimeZone $empresa): DateTimeZone
+{
+    $nombre = $id === null || $id === '' ? null : (catalogo()['sedes'][$id]['timeZone'] ?? null);
+    try {
+        return $nombre ? new DateTimeZone($nombre) : $empresa;
+    } catch (Exception) {
+        return $empresa;
+    }
+}
+
+/** Un marcaje en la hora de la sede donde se registró, que es la hora que vivió la persona. */
+function horaDeMarcaje(array $evento, DateTimeZone $empresa): DateTimeImmutable
+{
+    return local($evento['observedAt'], zonaDeSede($evento['siteId'] ?? null, $empresa));
+}
+
+/** « (Tiempo del noroeste de México)» si esa hora no coincide con la de la empresa; si coincide, nada. */
+function otraZona(DateTimeImmutable $hora, DateTimeZone $empresa): string
+{
+    return $hora->getOffset() === $hora->setTimezone($empresa)->getOffset() ? '' : ' (' . zonaLegible($hora->getTimezone()) . ')';
+}
+
 /** 125 → «2:05 h». */
 function horas(?int $minutos): string
 {

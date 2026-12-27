@@ -33,7 +33,8 @@ const azar = semilla => {
 
 const sedes = [
   { id: uuid(1, '5ede0000'), name: 'Planta Norte', timeZone: ZONA, status: 'active' },
-  { id: uuid(2, '5ede0000'), name: 'Oficinas Centro', timeZone: ZONA, status: 'active' },
+  // Una sede en otra zona: sus marcajes se muestran en su hora, no en la de la empresa.
+  { id: uuid(2, '5ede0000'), name: 'Oficinas Centro', timeZone: 'America/Cancun', status: 'active' },
 ]
 const turno = (entrada, salida, comida, dias) => dias.map(dayOfWeek => ({ dayOfWeek, startTime: `${entrada}:00`, endTime: `${salida}:00`, breakMinutes: comida }))
 const LV = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday']
