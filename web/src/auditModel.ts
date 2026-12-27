@@ -1,7 +1,8 @@
-import { shortWeekLabel } from './attendanceModel'
-import { incidentTypes } from './incidentModel'
+import { shortWeekLabel, timeIn } from './attendanceModel'
+import { dateInZone, incidentTypes } from './incidentModel'
 import { roleLabel } from './roles'
 import { breakNames, shortDay } from './settingsModel'
+import { zoneName } from './zones'
 
 /** Una acción de la bitácora, como la devuelve `GET /audit-log`. */
 export type AuditEntry = {
@@ -34,6 +35,31 @@ export const actorTypes = [
 ] as const
 
 /** Quién actuó: la persona o el lector por su nombre, o «Sistema». */
+const actorKinds: Record<string, string> = { user: 'Persona', device: 'Lector', system: 'Sistema' }
+const targetKinds: Record<string, string> = {
+  user: 'Acceso al portal', employee: 'Persona del padrón', card: 'Tarjeta', device: 'Lector', device_enrollment: 'Código para activar un lector',
+  dossier: 'Expediente', export: 'Exporte para nómina', incident: 'Incidencia', schedule: 'Horario', site: 'Sede', tenant: 'Empresa', week_closure: 'Cierre semanal',
+}
+
+/** «A1B2C3D4»: el final del identificador, como el folio del portal de auditoría, para pedir ayuda a soporte. */
+export function auditFolio(id: string) { return id.replace(/-/g, '').slice(-8).toUpperCase() }
+
+/**
+ * El CSV de la bitácora para quien no programa: encabezados en español, fecha y
+ * hora separadas en la hora de la empresa, todo en palabras y un folio corto.
+ */
+export function auditCsvRows(entries: AuditEntry[], timeZone: string): string[][] {
+  return [
+    ['Fecha', 'Hora', 'Zona horaria', 'Hecho por', 'Quién', 'Qué hizo', 'Registro afectado', 'Folio'],
+    ...entries.map(entry => {
+      const [year, month, day] = dateInZone(entry.at, timeZone).split('-')
+      const kind = targetKinds[entry.target.type] || 'Otro'
+      return [`${day}/${month}/${year}`, timeIn(entry.at, timeZone), `Hora de ${zoneName(timeZone)}`, actorKinds[entry.actor.type] || 'Otro',
+        actorText(entry), actionText(entry), entry.target.displayName ? `${kind}: ${entry.target.displayName}` : kind, auditFolio(entry.id)]
+    }),
+  ]
+}
+
 export function actorText(entry: Pick<AuditEntry, 'actor'>) {
   if (entry.actor.type === 'system') return 'Sistema'
   return entry.actor.displayName || (entry.actor.type === 'device' ? 'Un lector' : 'Una persona')

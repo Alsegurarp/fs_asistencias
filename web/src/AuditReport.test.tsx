@@ -167,8 +167,12 @@ it('la vista previa lleva la lista completa a la hoja y al CSV', async () => {
   // La marca de orden de bytes va primero, para que una hoja de cálculo lea bien los acentos.
   expect([...new Uint8Array(await blob.arrayBuffer()).slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
   const lines = (await blob.text()).split('\r\n')
-  expect(lines[0]).toBe('fecha_hora,zona_horaria,tipo_de_actor,quien,accion,codigo_de_accion,tipo_de_objeto,objeto,referencia')
-  expect(lines[1]).toBe('2026-10-31T00:40:00Z,America/Mexico_City,user,Rocío Navarro,Resolvió como ajustada una incidencia de Jorge Ramírez,incident.resolved,incident,Jorge Ramírez,c-a1')
+  // Para RH: en español, sin códigos internos ni identificadores largos.
+  expect(lines[0]).toBe('Fecha,Hora,Zona horaria,Hecho por,Quién,Qué hizo,Registro afectado,Folio')
+  expect(lines[1]).toBe('30/10/2026,18:40,Hora de Ciudad de México,Persona,Rocío Navarro,Resolvió como ajustada una incidencia de Jorge Ramírez,Incidencia: Jorge Ramírez,A1')
+  expect(lines[2]).toBe('30/10/2026,16:05,Hora de Ciudad de México,Sistema,Sistema,Abrió «Anomalía de reloj» de Teresa Lugo,Incidencia: Teresa Lugo,A2')
+  expect(lines[4]).toBe('27/10/2026,10:02,Hora de Ciudad de México,Persona,Rocío Navarro,Pidió el exporte de 19 – 25 oct,Exporte para nómina,A4')
+  expect(lines.join('\n')).not.toMatch(/incident\.resolved|_|c-a1/)
 })
 
 it('con demasiadas acciones pide acotar antes de armar la hoja', async () => {
