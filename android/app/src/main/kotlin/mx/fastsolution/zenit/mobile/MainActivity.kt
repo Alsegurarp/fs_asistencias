@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity(), NfcAdapter.ReaderCallback {
                 onSelectType = viewModel::selectType,
                 onPrepareCard = viewModel::preparingCard,
                 onAssignCard = { card -> startActivity(CardAssignmentActivity.intent(this, card)) },
+                onDismissScan = viewModel::dismissScan,
                 onRequestLocation = {
                     // Android 12+ ignora la solicitud si FINE se pide sin COARSE.
                     requestLocationPermission.launch(

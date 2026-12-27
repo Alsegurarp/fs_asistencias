@@ -341,7 +341,7 @@ sobre.
   "observedAt": "2026-10-05T13:00:00Z",
   "receivedAt": "2026-10-05T13:00:01Z",
   "employee": { "displayName": "Persona Uno" },
-  "site": { "id": "3b1f9a52-6c0d-4e7a-8f21-9d4c5b6a7e80", "name": "Sucursal Centro" },
+  "site": { "id": "3b1f9a52-6c0d-4e7a-8f21-9d4c5b6a7e80", "name": "Sucursal Centro", "timeZone": "America/Mexico_City" },
   "locationVerdict": "inside",
   "incident": null,
   "rejection": null
@@ -357,6 +357,11 @@ Qué hacer según `outcome`:
 | `rejected` | Muestra el motivo de `rejection.code` | Sí: un rechazo no se reintenta |
 
 Mostrar el `type` del recibo, no el declarado: el servidor decide.
+
+Mostrar la hora en la zona de la sede (`site.timeZone`, desde el contrato
+0.42.0) y decir siempre cuál es: «Entrada registrada a las 08:02, hora de
+Ciudad de México». Quien lee la terminal puede venir de otra zona y tomarla por
+la suya. Sin sede, usar `tenant.timeZone` y decirlo igual.
 
 ### Rechazos
 

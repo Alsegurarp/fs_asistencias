@@ -110,6 +110,8 @@ class CaptureIT : CaptureTestBase() {
         val terminal = activation(terminalCode, newKey())
         assertEquals("terminal", terminal.at("mode"))
         assertEquals(siteId, terminal.at("site.id"))
+        // La terminal muestra cada hora en la zona de su sede y la nombra.
+        assertEquals("America/Mexico_City", terminal.at("site.timeZone"))
         assertNull(terminal.at<Any?>("employee"))
         assertEquals(30, terminal.at<Int>("session.locationReuseSeconds"))
 
@@ -174,6 +176,7 @@ class CaptureIT : CaptureTestBase() {
         assertEquals("clock_in", saved.at("type"))
         assertEquals("inside", saved.at("locationVerdict"))
         assertEquals(siteId, saved.at("site.id"))
+        assertEquals("America/Mexico_City", saved.at("site.timeZone"))
         assertTrue(saved.at<String>("employee.displayName").startsWith("Persona "))
         assertNull(saved.at<Any?>("incident"))
         assertNull(saved.at<Any?>("rejection"))

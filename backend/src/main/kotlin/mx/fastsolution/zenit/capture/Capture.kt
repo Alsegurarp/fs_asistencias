@@ -70,7 +70,7 @@ data class RejectionRow(val code: String, val message: String, val observedAt: O
 
 data class ReceiptEmployee(val displayName: String)
 
-data class ReceiptSite(val id: String, val name: String)
+data class ReceiptSite(val id: String, val name: String, val timeZone: String)
 
 data class ReceiptIncident(val id: String, val type: String)
 
@@ -482,7 +482,7 @@ class CaptureProcessor(
             observedAt = event.observedAt.toInstant().toString(),
             receivedAt = event.receivedAt.toInstant().toString(),
             employee = employee?.let { ReceiptEmployee(it.displayName) },
-            site = site?.let { ReceiptSite(it.id.toString(), it.name) },
+            site = site?.let { ReceiptSite(it.id.toString(), it.name, it.timeZone) },
             locationVerdict = event.locationVerdict,
             incident = event.incidents.firstOrNull()?.let { ReceiptIncident(it.first.toString(), it.second) },
             rejection = null,
