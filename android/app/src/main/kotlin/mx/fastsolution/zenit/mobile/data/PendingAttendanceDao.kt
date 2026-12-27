@@ -26,6 +26,9 @@ interface PendingAttendanceDao {
     @Query("SELECT * FROM pending_attendance_event WHERE encryptedReceipt IS NOT NULL ORDER BY capturedAtEpochMillis DESC, id DESC LIMIT 10")
     fun observeReceipts(): Flow<List<PendingAttendanceEvent>>
 
+    @Query("SELECT * FROM pending_attendance_event WHERE id = :id")
+    suspend fun find(id: String): PendingAttendanceEvent?
+
     @Query("UPDATE pending_attendance_event SET status = :status, encryptedReceipt = :receipt, receiptInitializationVector = :iv WHERE id = :id AND status = 'pending_signed'")
     // shortcut: falta archivo recuperable de toda la evidencia; purgar sólo tras cubrir conservación legal y disponibilidad local.
     suspend fun complete(id: String, status: String, receipt: ByteArray, iv: ByteArray)

@@ -25,6 +25,10 @@ import mx.fastsolution.zenit.mobile.data.AttendanceSyncWorker
 import mx.fastsolution.zenit.mobile.data.CaptureApiException
 import mx.fastsolution.zenit.mobile.data.PreparedCard
 import mx.fastsolution.zenit.mobile.capture.BreakPolicySchedule
+import mx.fastsolution.zenit.mobile.capture.PilotCardException
+import mx.fastsolution.zenit.mobile.capture.ScanResult
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 
 data class CaptureUiState(
     val pendingCount: Int = 0,
@@ -46,6 +50,8 @@ data class CaptureUiState(
     val preparingCard: Boolean = false,
     /** La última tarjeta preparada en esta terminal, para abrir su asignación. */
     val preparedCard: PreparedCard? = null,
+    /** El resultado de la última tarjeta acercada, para mostrarlo en grande unos segundos. */
+    val lastScan: ScanResult? = null,
 )
 
 class AttendanceViewModel(application: Application) : AndroidViewModel(application) {
@@ -162,15 +168,56 @@ class AttendanceViewModel(application: Application) : AndroidViewModel(applicati
             return
         }
         perform {
-            val evidence = repository.readCard(tag)
-            repository.capture(evidence, selected, observedAt, elapsed)
-            AttendanceSyncWorker.schedule(getApplication())
+            val evidence = try {
+                repository.readCard(tag)
+            } catch (error: PilotCardException) {
+                // Si se retiró antes de terminar, puede volver a acercarla de inmediato.
+                val retry = error.message.orEmpty().startsWith("Se retiró")
+                if (retry) lastTag = null
+                showScan(ScanResult.unreadable(error.message, retry))
+                return@perform
+            } catch (error: IllegalStateException) {
+                showScan(ScanResult.unreadable(error.message, retry = false))
+                return@perform
+            }
+            val captured = repository.capture(evidence, selected, observedAt, elapsed)
+            // Con conexión, la respuesta llega en un momento: a quién se registró o por qué no.
+            val result = try {
+                repository.synchronize()
+                repository.scanResult(captured.id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                null
+            }
+            if (result == null) AttendanceSyncWorker.schedule(getApplication())
+            repository.store.saveNotice(ROUTINE)
+            showScan(result ?: ScanResult.saved(captured.withoutLocation))
         }
+    }
+
+    private var scanTimeout: Job? = null
+
+    /** Muestra el resultado y lo retira sólo, para que la terminal quede lista para la siguiente persona. */
+    private fun showScan(result: ScanResult) {
+        captureState.value = captureState.value.copy(lastScan = result)
+        scanTimeout?.cancel()
+        scanTimeout = viewModelScope.launch {
+            delay(SCAN_VISIBLE_MS)
+            if (captureState.value.lastScan == result) captureState.value = captureState.value.copy(lastScan = null)
+        }
+    }
+
+    fun dismissScan() {
+        scanTimeout?.cancel()
+        captureState.value = captureState.value.copy(lastScan = null)
     }
 
     private companion object {
         /** La misma tarjeta dentro de este tiempo es la misma lectura; el servidor usa la misma ventana para los duplicados. */
         const val SAME_TAG_MS = 60_000L
+        const val SCAN_VISIBLE_MS = 8_000L
+        const val ROUTINE = "Aproxime una tarjeta NFC al lector"
     }
 
     private fun perform(action: suspend () -> Unit) = viewModelScope.launch {

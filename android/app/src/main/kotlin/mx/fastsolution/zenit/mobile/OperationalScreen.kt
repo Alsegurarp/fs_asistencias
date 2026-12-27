@@ -18,6 +18,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
 import mx.fastsolution.zenit.mobile.data.PreparedCard
 
 @Composable
@@ -37,6 +39,7 @@ internal fun OperationalScreen(
     onOpenPresentation: () -> Unit,
     onPrepareCard: (Boolean) -> Unit = {},
     onAssignCard: (PreparedCard) -> Unit = {},
+    onDismissScan: () -> Unit = {},
 ) {
     var registering by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = registering) { registering = false }
@@ -102,6 +105,7 @@ internal fun OperationalScreen(
                                 style = MaterialTheme.typography.bodyMedium)
                         }
                     }
+                    state.lastScan?.let { ScanResultCard(it, onDismissScan) }
                     if ((!state.registered && tab == "Inicio") || tab == "Dispositivo" && reenrolling) {
                         SectionCard("Vincula tu teléfono", "Solicita a Recursos Humanos tu código de vinculación. Sólo necesitas hacerlo una vez en este teléfono.") {
                             ExpandablePanel("Configuración de conexión", "Cambia la dirección sólo si Recursos Humanos te lo indica") {
@@ -292,5 +296,29 @@ private fun DetailRow(label: String, value: String) {
     Column(Modifier.fillMaxWidth()) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** El resultado de la tarjeta recién acercada: grande, con color y leído por el lector de pantalla. */
+@Composable
+private fun ScanResultCard(result: mx.fastsolution.zenit.mobile.capture.ScanResult, onDismiss: () -> Unit) {
+    val (background, ink, mark) = when (result.tone) {
+        mx.fastsolution.zenit.mobile.capture.ScanResult.Tone.ACCEPTED -> Triple(Color(0xFFE6F4EA), Color(0xFF14532D), "✓")
+        mx.fastsolution.zenit.mobile.capture.ScanResult.Tone.REVIEW -> Triple(Color(0xFFFFF4DE), Color(0xFF7A4B00), "!")
+        mx.fastsolution.zenit.mobile.capture.ScanResult.Tone.REJECTED -> Triple(Color(0xFFFDECEA), Color(0xFF8C1D18), "✕")
+        mx.fastsolution.zenit.mobile.capture.ScanResult.Tone.SAVED -> Triple(Color(0xFFEEF4FE), Color(0xFF1C4A9C), "↑")
+        mx.fastsolution.zenit.mobile.capture.ScanResult.Tone.RETRY -> Triple(Color(0xFFEEF4FE), Color(0xFF1C4A9C), "↻")
+    }
+    Surface(color = background, shape = RoundedCornerShape(16.dp), onClick = onDismiss,
+        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Assertive }) {
+        Row(Modifier.padding(18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(ink), contentAlignment = Alignment.Center) {
+                Text(mark, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(result.title, color = ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(result.detail, color = ink, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
     }
 }

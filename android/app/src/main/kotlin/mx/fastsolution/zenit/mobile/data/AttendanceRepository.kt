@@ -24,6 +24,8 @@ import mx.fastsolution.zenit.mobile.capture.PilotCardException
 import mx.fastsolution.zenit.mobile.capture.PilotCardFormat
 import mx.fastsolution.zenit.mobile.capture.PilotCardIo
 import mx.fastsolution.zenit.mobile.capture.PilotCredential
+import mx.fastsolution.zenit.mobile.capture.MarkTime
+import mx.fastsolution.zenit.mobile.capture.ScanResult
 import mx.fastsolution.zenit.mobile.location.CurrentLocationProvider
 import mx.fastsolution.zenit.mobile.security.DeviceSigner
 import mx.fastsolution.zenit.mobile.security.OfflineEventCipher
@@ -239,7 +241,29 @@ class AttendanceRepository(private val context: Context) {
             val encrypted = cipher.encrypt(envelope.toByteArray(Charsets.UTF_8))
             dao.insert(PendingAttendanceEvent(id, encrypted.ciphertext, encrypted.initializationVector, observedAt.toEpochMilli()))
             store.saveNotice("Marcaje firmado y guardado${if (location == null) " sin ubicación" else ""}. Pendiente de confirmación.")
+            CapturedEvent(id, withoutLocation = location == null)
         }
+    }
+
+    /** El marcaje recién guardado: su clave y si salió sin ubicación. */
+    data class CapturedEvent(val id: String, val withoutLocation: Boolean)
+
+    /** Lo que la terminal muestra del recibo de un marcaje; nulo si el servidor aún no responde. */
+    suspend fun scanResult(id: String): ScanResult? = withContext(Dispatchers.IO) {
+        val event = dao.find(id)?.takeIf { it.encryptedReceipt != null } ?: return@withContext null
+        val receipt = JSONObject(cipher.decrypt(event.encryptedReceipt!!, requireNotNull(event.receiptInitializationVector)).toString(Charsets.UTF_8))
+        val time = MarkTime.clock(Instant.parse(receipt.getString("observedAt")), zoneOf(receipt))
+        fun text(obj: JSONObject?, key: String) = obj?.takeIf { it.has(key) && !it.isNull(key) }?.getString(key)
+        ScanResult.fromReceipt(
+            outcome = receipt.getString("outcome"),
+            type = text(receipt, "type"),
+            employeeName = text(receipt.optJSONObject("employee"), "displayName"),
+            time = time,
+            incidentType = text(receipt.optJSONObject("incident"), "type"),
+            locationVerdict = text(receipt, "locationVerdict"),
+            rejectionCode = text(receipt.optJSONObject("rejection"), "code"),
+            rejectionMessage = text(receipt.optJSONObject("rejection"), "message"),
+        )
     }
 
     suspend fun synchronize() = withContext(Dispatchers.IO) {
@@ -286,9 +310,7 @@ class AttendanceRepository(private val context: Context) {
 
     fun readReceipt(event: PendingAttendanceEvent): String {
         val receipt = JSONObject(cipher.decrypt(requireNotNull(event.encryptedReceipt), requireNotNull(event.receiptInitializationVector)).toString(Charsets.UTF_8))
-        val zone = store.registration()?.getJSONObject("tenant")?.getString("timeZone") ?: ZoneId.systemDefault().id
-        val time = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", java.util.Locale.forLanguageTag("es-MX"))
-            .withZone(ZoneId.of(zone)).format(Instant.parse(receipt.getString("observedAt")))
+        val time = MarkTime.dateAndClock(Instant.parse(receipt.getString("observedAt")), zoneOf(receipt))
         if (receipt.getString("outcome") == "rejected") {
             val rejection = receipt.getJSONObject("rejection")
             return "$time · Rechazado: ${rejection.getString("message")} (${rejection.getString("code")})"
@@ -300,6 +322,16 @@ class AttendanceRepository(private val context: Context) {
             else -> "Fin de descanso"
         }
         return "$time · ${receipt.getJSONObject("employee").getString("displayName")} · $label${if (receipt.getString("outcome") == "accepted_with_incident") " · Requiere revisión" else " · Confirmado"}"
+    }
+
+    /**
+     * La zona en que se lee la hora de un recibo: la de la sede del marcaje, la
+     * de la sede de la terminal o, sin sede, la de la empresa (contrato 0.42.0).
+     */
+    private fun zoneOf(receipt: JSONObject): ZoneId {
+        val registration = store.registration()
+        fun zone(obj: JSONObject?) = obj?.takeIf { it.has("timeZone") && !it.isNull("timeZone") }?.getString("timeZone")
+        return MarkTime.zoneOf(zone(receipt.optJSONObject("site")), zone(registration?.optJSONObject("site")), zone(registration?.optJSONObject("tenant")))
     }
 
     fun belongsToDevice(event: PendingAttendanceEvent, deviceId: String?): Boolean {
