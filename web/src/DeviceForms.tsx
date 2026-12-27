@@ -24,16 +24,20 @@ export type Picked = Pick<Employee, 'id' | 'displayName' | 'externalId'>
  * Buscar a una persona activa del padrón, en el servidor. Con `withoutCard`
  * sólo aparece quien no tiene tarjeta vigente.
  */
-export function PersonPicker({ label, value, onChange, withoutCard = false, disabled = false }: {
+export function PersonPicker({ label, value, onChange, withoutCard = false, disabled = false, asFilter = false }: {
   label: string; value: Picked | null; onChange: (person: Picked | null) => void; withoutCard?: boolean; disabled?: boolean
+  /** En una barra de filtros la lista sólo se abre mientras se usa el campo; en una ventana se ve desde el principio. */
+  asFilter?: boolean
 }) {
   const [text, setText] = useState('')
+  const [focused, setFocused] = useState(false)
   const [search, setSearch] = useState('')
   useEffect(() => { const timer = setTimeout(() => setSearch(text.trim()), 250); return () => clearTimeout(timer) }, [text])
   const params = new URLSearchParams({ status: 'active', limit: '6' })
   if (search) params.set('q', search)
   if (withoutCard) params.set('withoutCard', 'true')
-  const found = useQuery({ queryKey: ['employees', 'elegir', params.toString()], enabled: !value && !disabled, retry: false,
+  const open = !asFilter || focused
+  const found = useQuery({ queryKey: ['employees', 'elegir', params.toString()], enabled: !value && !disabled && open, retry: false,
     queryFn: () => api<Page<Employee>>(`/employees?${params}`) })
   if (value) return <Stack direction="row" sx={{ alignItems: 'center', gap: 1, p: '8px 12px', border: `1px solid ${color.fieldSoft}`, borderRadius: '10px' }}>
     <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -43,15 +47,18 @@ export function PersonPicker({ label, value, onChange, withoutCard = false, disa
     {!disabled && <Button size="small" onClick={() => onChange(null)}>Cambiar</Button>}
   </Stack>
   const items = found.data?.items || []
-  return <Box role="group" aria-label={label} sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+  return <Box role="group" aria-label={label} sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}
+    onFocus={() => setFocused(true)}
+    // Se cierra al salir del grupo, no al pasar del campo a una persona de la lista.
+    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false) }}>
     <TextField name="buscarPersona" label={label} placeholder="Nombre o número" value={text} onChange={event => setText(event.target.value)} disabled={disabled} size="small"
       slotProps={{ htmlInput: { maxLength: 100, autoComplete: 'off' } }} />
-    {found.isPending && !disabled && <Typography role="status" sx={{ fontSize: 13, color: color.muted }}>Buscando…</Typography>}
-    {found.isError && <Note tone="error">{problemText(found.error, 'No pudimos buscar en el padrón.')}</Note>}
-    {found.isSuccess && !items.length && <Typography sx={{ fontSize: 13, color: color.muted }}>
+    {open && found.isPending && !disabled && <Typography role="status" sx={{ fontSize: 13, color: color.muted }}>Buscando…</Typography>}
+    {open && found.isError && <Note tone="error">{problemText(found.error, 'No pudimos buscar en el padrón.')}</Note>}
+    {open && found.isSuccess && !items.length && <Typography sx={{ fontSize: 13, color: color.muted }}>
       {withoutCard ? (search ? 'Nadie sin tarjeta coincide con la búsqueda.' : 'Todas las personas activas tienen tarjeta.') : 'Nadie coincide con la búsqueda.'}
     </Typography>}
-    {!!items.length && <Box component="ul" aria-label="Personas encontradas" sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+    {open && !!items.length && <Box component="ul" aria-label="Personas encontradas" sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
       {items.map(person => <li key={person.id}>
         <ButtonBase onClick={() => onChange(person)} sx={{ width: '100%', justifyContent: 'flex-start', gap: 1, minHeight: 40, px: 1.5, borderRadius: '10px', fontFamily: font, fontSize: 14, textAlign: 'left',
           '&:hover': { background: color.hover }, '&.Mui-focusVisible': { outline: `2px solid ${color.accent}` } }}>

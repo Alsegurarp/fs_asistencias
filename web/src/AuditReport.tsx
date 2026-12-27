@@ -104,7 +104,7 @@ export function AuditReport({ me, context, section, screen }: Props) {
       </Box>
       <SelectBox name="accion" label="Acción" value={group.key} onChange={value => change({ accion: value || null })} options={auditGroups.map(item => ({ value: item.key, label: item.label }))} />
       <Box sx={{ minWidth: 240, flex: '1 1 240px', maxWidth: 360 }}>
-        <PersonPicker label="Persona" value={personId ? person || { id: personId, displayName: 'Persona elegida', externalId: '' } : null}
+        <PersonPicker asFilter label="Persona" value={personId ? person || { id: personId, displayName: 'Persona elegida', externalId: '' } : null}
           onChange={value => { setPerson(value); change({ persona: value?.id || null }) }} />
       </Box>
       {filtered && <Button variant="text" onClick={() => { setPerson(null); setParams({}, { replace: true }) }}>Quitar filtros</Button>}

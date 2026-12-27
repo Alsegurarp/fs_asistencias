@@ -145,6 +145,20 @@ it('los filtros van al servidor y se quitan juntos', async () => {
   expect(location).toBe('/reportes/bitacora')
 })
 
+it('el filtro de persona abre su lista sólo mientras se usa', async () => {
+  await render()
+  const group = container.querySelector<HTMLElement>('[role="group"][aria-label="Persona"]')!
+  expect(group.querySelector('[aria-label="Personas encontradas"]')).toBeNull()
+  expect(server.calls.some(call => call.path.startsWith('/employees'))).toBe(false)
+  await act(async () => group.querySelector<HTMLInputElement>('input')!.focus())
+  await settle()
+  await waitFor(() => !!group.querySelector('[aria-label="Personas encontradas"]'))
+  await act(async () => [...group.querySelectorAll<HTMLButtonElement>('ul button')].find(item => item.textContent?.includes('Jorge Ramírez'))!.click())
+  await settle()
+  expect(location).toContain('persona=e1')
+  expect(container.querySelector('[aria-label="Personas encontradas"]')).toBeNull()
+})
+
 it('un periodo al revés no consulta', async () => {
   await render('/reportes/bitacora?desde=2026-11-05&hasta=2026-11-01')
   expect(text()).toContain('«Desde» va antes de «Hasta».')
