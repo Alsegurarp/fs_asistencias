@@ -43,6 +43,7 @@ import tools.jackson.databind.json.JsonMapper
 import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 @ConfigurationProperties("zenit.exports")
@@ -89,13 +90,16 @@ object ExportCsv {
     // Una hoja de cálculo toma por fórmula la celda que empieza así.
     private const val FORMULA_START = "=+-@\t\r\n＝＋－＠"
 
+    /** «2026-10-12T16:00:05Z»: el instante UTC del cierre, sin fracciones de segundo. */
+    fun closedAt(at: OffsetDateTime): String = at.toInstant().truncatedTo(ChronoUnit.SECONDS).toString()
+
     fun render(slug: String, weekStart: LocalDate, timeZone: String, rows: List<ClosedRow>): ByteArray {
         val out = StringBuilder(HEADER.joinToString(",")).append("\r\n")
         for (row in rows) {
             val cells = listOf(
                 text(slug), weekStart.toString(), text(timeZone), text(row.jurisdiction), row.ruleSetVersion, text(row.externalId),
                 text(row.displayName), text(row.siteName ?: ""), row.version, row.workedMinutes, row.breakMinutes, row.ordinaryMinutes,
-                row.overtimeMinutes, row.acknowledgement ?: "", row.closedAt.toInstant().toString(), row.hash,
+                row.overtimeMinutes, row.acknowledgement ?: "", closedAt(row.closedAt), row.hash,
             )
             out.append(cells.joinToString(",")).append("\r\n")
         }
