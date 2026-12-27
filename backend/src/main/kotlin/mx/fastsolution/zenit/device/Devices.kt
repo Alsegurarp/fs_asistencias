@@ -183,7 +183,7 @@ data class NamedTenantView(val name: String, val timeZone: String)
 
 data class NamedEmployeeView(val id: String, val displayName: String)
 
-data class NamedSiteView(val id: String, val name: String)
+data class NamedSiteView(val id: String, val name: String, val timeZone: String)
 
 data class DeviceActivationView(
     val deviceId: String,
@@ -532,7 +532,7 @@ class DeviceService(
             mode = enrollment.mode,
             tenant = NamedTenantView(tenant!!.name, tenant.timeZone),
             employee = employee?.let { NamedEmployeeView(it.id.toString(), it.displayName) },
-            site = site?.let { NamedSiteView(it.id.toString(), it.name) },
+            site = site?.let { NamedSiteView(it.id.toString(), it.name, it.timeZone) },
             audience = capture.audience,
             session = sessionView(session, enrollment.mode, tenant),
         )

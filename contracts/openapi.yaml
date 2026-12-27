@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Zenit API
-  version: 0.41.0
+  version: 0.42.0
   description: |
     Contrato del MVP de Zenit. Es la frontera entre el backend y sus canales:
     el portal web y la app Android. Describe el recorrido completo y el backend
@@ -3796,6 +3796,7 @@ paths:
                 site:
                   id: 3b1f9a52-6c0d-4e7a-8f21-9d4c5b6a7e80
                   name: Sucursal Centro
+                  timeZone: America/Mexico_City
                 locationVerdict: inside
                 incident: null
                 rejection: null
@@ -3852,6 +3853,7 @@ paths:
                     site:
                       id: 3b1f9a52-6c0d-4e7a-8f21-9d4c5b6a7e80
                       name: Sucursal Centro
+                      timeZone: America/Mexico_City
                     locationVerdict: inconclusive
                     incident:
                       id: 6e8a0c2e-4b6d-4f8a-8c0e-2b4d6f8a0c2e
@@ -7408,13 +7410,19 @@ components:
           $ref: "#/components/schemas/DeviceSession"
     SiteSummary:
       type: object
-      required: [id, name]
+      required: [id, name, timeZone]
       properties:
         id:
           type: string
           format: uuid
         name:
           type: string
+        timeZone:
+          type: string
+          description: |
+            Desde 0.42.0. Zona IANA de la sede. La terminal muestra la hora de
+            cada marcaje en esta zona y dice cuál es, porque quien la lee puede
+            venir de otra.
     DeviceSessionCreate:
       type: object
       additionalProperties: false
