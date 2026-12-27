@@ -105,6 +105,11 @@ export function actionText(entry: Pick<AuditEntry, 'action' | 'target' | 'metada
     case 'user.enabled': return `Habilitó el acceso${of}`
     case 'user.unlinked': return `Soltó la liga con la cuenta${of}`
     case 'user.password_change_required': return `Pidió una contraseña nueva${to}`
+    // Las mismas frases que la bitácora del portal de auditoría (audit-portal/src/bitacora.php).
+    case 'user.external_auditor_selected':
+    case 'user.audit_reinvited': return `Invitó como auditor externo a ${named('una persona')}`
+    case 'user.audit_invitation_issued': return `Generó el enlace de auditoría${to}${m.emailSent === 'true' ? ' y lo envió por correo' : ''}`
+    case 'user.audit_invitation_accepted': return 'Aceptó la invitación de auditoría'
     case 'dossier.permission_granted': return `Concedió el permiso de expediente${to}`
     case 'dossier.permission_revoked': return `Retiró el permiso de expediente${to}`
     case 'tenant.created': return 'Dio de alta la empresa'

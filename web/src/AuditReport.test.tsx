@@ -107,6 +107,15 @@ it('cada acción se dice en una frase con lo que trae', () => {
   expect(actionText(entry('x', '', person('Rocío'), 'algo.nuevo', 'Ana'))).toBe('algo.nuevo · Ana')
 })
 
+it('las acciones de la auditoría externa se dicen igual que en el portal de auditoría', () => {
+  const admin = person('Mariana Ortiz')
+  expect(actionText(entry('x', '', admin, 'user.external_auditor_selected', 'Ana Ruiz'))).toBe('Invitó como auditor externo a Ana Ruiz')
+  expect(actionText(entry('x', '', admin, 'user.audit_reinvited', 'Ana Ruiz'))).toBe('Invitó como auditor externo a Ana Ruiz')
+  expect(actionText(entry('x', '', admin, 'user.audit_invitation_issued', 'Ana Ruiz', { emailSent: 'true' }))).toBe('Generó el enlace de auditoría a Ana Ruiz y lo envió por correo')
+  expect(actionText(entry('x', '', admin, 'user.audit_invitation_issued', 'Ana Ruiz', { emailSent: 'false' }))).toBe('Generó el enlace de auditoría a Ana Ruiz')
+  expect(actionText(entry('x', '', person('Ana Ruiz'), 'user.audit_invitation_accepted', 'Ana Ruiz'))).toBe('Aceptó la invitación de auditoría')
+})
+
 it('muestra los últimos 30 días con su cuenta, quién y la acción', async () => {
   await render()
   const params = lists()[0]
