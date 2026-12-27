@@ -147,6 +147,20 @@ it('el menú Crear ofrece sólo lo que cada rol puede hacer', () => {
   expect(createOptions(me(['auditor']))).toEqual([])
 })
 
+it('un keydown sin tecla, como el del autocompletado del navegador, no rompe el atajo C', async () => {
+  await render()
+  const errors: unknown[] = []
+  const onError = (event: ErrorEvent) => { errors.push(event.error); event.preventDefault() }
+  window.addEventListener('error', onError)
+  try {
+    await act(async () => { window.dispatchEvent(new Event('keydown')) })
+  } finally {
+    window.removeEventListener('error', onError)
+  }
+  expect(errors).toEqual([])
+  expect(document.querySelector('[role="menu"][aria-label="Crear"]')).toBeNull()
+})
+
 it('la tecla C abre el menú Crear y cada opción abre su ventana sobre la página actual', async () => {
   await render()
   await key(window, 'c')

@@ -203,7 +203,7 @@ export function CreateMenu({ me }: { me: Me }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const [opened, setOpened] = useState<CreateKind | null>(null)
   useEffect(() => {
-    const onKey = (event: globalThis.KeyboardEvent) => { if (event.key.toLowerCase() === 'c' && shortcut(event) && button.current) { event.preventDefault(); setAnchor(button.current) } }
+    const onKey = (event: globalThis.KeyboardEvent) => { if (event.key?.toLowerCase() === 'c' && shortcut(event) && button.current) { event.preventDefault(); setAnchor(button.current) } }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
