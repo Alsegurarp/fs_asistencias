@@ -18,6 +18,7 @@ import { PageHeader } from './Shell'
 import type { Screen, Section } from './sections'
 import { shortDay } from './settingsModel'
 import { Badge, FilterChip, Note, Pager, Pane, SelectBox, SkeletonRows, tableSx, visuallyHidden } from './ui'
+import { zoneName } from './zones'
 
 type Props = { me: Me; context: string; section: Section; screens: Screen[]; screen: Screen }
 
@@ -109,7 +110,7 @@ export function AuditReport({ me, context, section, screen }: Props) {
       {filtered && <Button variant="text" onClick={() => { setPerson(null); setParams({}, { replace: true }) }}>Quitar filtros</Button>}
     </Box>
     <Pane titleId="bitacora-lista" title={wrongRange ? 'Revisa el periodo' : `${total} ${summary.data?.total === 1 ? 'acción' : 'acciones'} con estos filtros`}
-      detail="se actualiza al cambiar un filtro"
+      detail={`hora de ${zoneName(timeZone)} · se actualiza al cambiar un filtro`}
       footer={rows.length ? <Pager text={`${offset + 1}–${offset + rows.length}`} hasPrevious={cursors.length > 1} hasNext={!!list.data?.nextCursor}
         onPrevious={() => setPages({ scope, cursors: cursors.slice(0, -1) })} onNext={() => setPages({ scope, cursors: [...cursors, list.data!.nextCursor!] })} /> : undefined}>
       {list.isError ? <Box sx={{ p: 2 }}><Stack spacing={1.5} sx={{ alignItems: 'flex-start' }}>

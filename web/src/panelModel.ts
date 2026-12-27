@@ -6,18 +6,11 @@ import type { IconName } from './Icons'
 import type { Incident } from './incidentModel'
 import { incidentIcons, incidentTitle, whenText } from './incidentsView'
 import type { Tone } from './ui'
+import { zoneName } from './zones'
 
 /** Lo que el Panel (OPE-01, OPE-12) y los avisos (CTA-03) arman sin llamar al API. */
 
-const zoneNames: Record<string, string> = {
-  'America/Mexico_City': 'Ciudad de México', 'America/Monterrey': 'Monterrey', 'America/Merida': 'Mérida', 'America/Cancun': 'Cancún',
-  'America/Chihuahua': 'Chihuahua', 'America/Ciudad_Juarez': 'Ciudad Juárez', 'America/Mazatlan': 'Mazatlán', 'America/Hermosillo': 'Hermosillo',
-  'America/Tijuana': 'Tijuana', 'America/Matamoros': 'Matamoros', 'America/Ojinaga': 'Ojinaga', 'America/Bahia_Banderas': 'Bahía de Banderas',
-}
-/** «Ciudad de México»; una zona fuera de México, por su ciudad. */
-export function zoneName(timeZone: string) {
-  return zoneNames[timeZone] || (timeZone.split('/').at(-1) || timeZone).replace(/_/g, ' ')
-}
+export { zoneName } from './zones'
 
 /** «viernes 6 de noviembre, hora de Ciudad de México». */
 export function dateLine(date: string, timeZone: string) { return `${longDate(date)}, hora de ${zoneName(timeZone)}` }

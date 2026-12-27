@@ -13,6 +13,7 @@ import { allPages } from './lists'
 import { PageHeader, initials as initialsOf } from './Shell'
 import type { Screen, Section } from './sections'
 import { Badge, FilterChip, Note, Pager, visuallyHidden, Pane, SearchBox, SelectBox, SkeletonRows, StatusTabs, ViewSwitch, clickRow, tableSx } from './ui'
+import { zoneName } from './zones'
 
 export type IncidentSummary = {
   weekStart: string
@@ -112,7 +113,7 @@ export function Incidents({ me, context, section, screens, screen }: Props) {
     </Box>
   </Box>
 
-  const tabs = <StatusTabs label="Estado" current={status} note={status === 'open' ? 'Ordenadas por severidad y fecha' : 'Las más recientes primero'} options={[
+  const tabs = <StatusTabs label="Estado" current={status} note={`${status === 'open' ? 'Ordenadas por severidad y fecha' : 'Las más recientes primero'} · hora de ${zoneName(timeZone)}`} options={[
     { key: 'open', label: `Abiertas${counts ? ` · ${counts.open.total}` : ''}`, to: link({ estado: null, incidencia: null }) },
     { key: 'resolved', label: `Resueltas${counts ? ` · ${counts.resolved.total}` : ''}`, to: link({ estado: 'resueltas', incidencia: null, bloquean: null }) },
   ]} />

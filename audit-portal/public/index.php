@@ -136,7 +136,7 @@ try {
                 'Empresa auditada' => $me['tenant']['name'],
                 'Periodo' => $datos['periodo'],
                 ...$datos['descripcion'],
-                'Zona horaria' => zonaLegible($zona),
+                'Zona horaria de la empresa' => zonaLegible($zona),
                 'Descargado el' => $ahora->format('d/m/Y H:i'),
                 'Descargado por' => $me['displayName'] ?? '',
                 ...(isset($datos['calculoFaltas']) ? ['Faltas y retardos' => 'Calculados contra el horario asignado, con '
@@ -427,7 +427,7 @@ function campoSede(string $elegido): string
             <div class="titulo">
                 <div>
                     <h1><?= h($datos['titulo']) ?></h1>
-                    <p class="subtitulo"><?= h($datos['periodo']) ?> · <?= h(zonaLegible($zona)) ?></p>
+                    <p class="subtitulo"><?= h($datos['periodo']) ?> · Hora de la empresa: <?= h(zonaLegible($zona)) ?>; cada marcaje, en la hora de su sede</p>
                 </div>
                 <?php if (isset($datos['exportar'])): ?>
                     <div class="descargas">
