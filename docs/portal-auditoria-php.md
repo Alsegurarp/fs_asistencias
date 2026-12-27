@@ -73,9 +73,14 @@ identificadores, y en la hora de la empresa.
 - **Faltas y retardos.** Zenit todavía no los registra. El portal los calcula
   contra el horario asignado a cada persona, con 10 minutos de tolerancia en
   la entrada, y lo indica en pantalla y en las descargas.
+- **Hora.** Cada marcaje va en la hora de la sede donde se registró; si no
+  coincide con la de la empresa, la tabla lo dice («19:11 (Tiempo del sureste
+  de México)») y el detalle trae su zona. Periodos, días y bitácora van en la
+  hora de la empresa. El subtítulo de cada vista lo explica y el registro de
+  marcajes descargado trae la columna «Zona horaria».
 - **Descargas.** Cada vista se descarga en CSV y PDF, con nombre de archivo
   `zenit-<empresa>-<vista>-<periodo>-<AAAA-MM-DD-HHMM>`. El encabezado lleva la
-  empresa auditada, el periodo, los filtros, la zona horaria, la fecha y hora
+  empresa auditada, el periodo, los filtros, la zona horaria de la empresa, la fecha y hora
   de descarga, quién descargó y el total de registros. El CSV abre con acentos
   en Excel. El PDF se genera con FPDF, renglón por renglón: no tiene tope de
   renglones (un año de 20 personas, 13,000 marcajes, sale en menos de dos

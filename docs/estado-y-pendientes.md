@@ -650,9 +650,27 @@ la primera fila en negritas). Notas sin resolver todavía:
 | Calendario con la paleta de Zenit | Los campos de fecha usan el calendario nativo del navegador, que no toma los colores de la marca. Cambiarlo por un selector propio con la paleta | `PersonnelForms.tsx`, `EmployeeSheet.tsx`, `IncidentSheet.tsx`, `AuditReport.tsx` |
 | **La terminal no ofrece «Preparar tarjetas»** | El teléfono (Samsung SM-S928B, app compilada el 2 de diciembre) quedó vinculado como terminal de «Fah», pero la sesión que entrega el servidor no trae `pilotCards`: la app oculta la sección (`OperationalScreen.kt`, condición `state.pilotCards`) y cada tarjeta acercada sale «Rechazado: La tarjeta no está registrada». El servidor sólo manda `pilotCards` si `CAPTURE_PILOT_CARDS=true` y `pilot_card_key` tiene la clave (`PilotCards.kt`, `enabled`). El 16 de noviembre sí funcionaba. Revisar con SSH `demo.sh estado` o el archivo `ZENIT_SECRETOS/pilot_card_key` y el `.env` vivo; si la clave se perdió, reinstalarla invalida las tarjetas ya preparadas | Servidor (quien despliega) |
 | La única tarjeta de «Fah» es manual | `T-010` se dio de alta con «Registrar tarjeta» (huella manual), que no corresponde a una tarjeta física: acercar una MIFARE real no la reconoce. Explicar en el portal que «Registrar tarjeta» es para huellas conocidas y que las físicas se preparan en la terminal | `web/src/Cards.tsx` |
-| Error de JavaScript con el atajo de «+ Crear» | `event.key.toLowerCase()` falla cuando Chrome manda un evento de teclado sin tecla (autocompletar). No rompe la pantalla; usar `event.key?.toLowerCase()` | `web/src/TopBar.tsx:206` |
 | Hora de los recibos distinta a la del teléfono | Los recibos dicen 04:03 cuando el teléfono marcaba 03:03: la empresa está en hora de Cancún y el teléfono en la del Centro. Es correcto, pero confunde; conviene indicar la zona en el recibo | App Android |
 | Invitación de auditoría sin correo | Invitar a un auditor con «enviar» respondió 503 `audit-mail-unavailable` (Error 710), correlación `48f9d1db-8edd-475d-8fb8-2df133735bfc`. Causa probable, confirmada el 17 de diciembre desde una estación: la cuenta de Brevo bloquea las IPs no autorizadas («unrecognised IP address»). Con la IP autorizada, la clave de API y el remitente `zenit@fastsolution.com.mx` funcionan. Falta autorizar la IP del servidor o, mejor, desactivar el bloqueo (la IP del servidor es dinámica), y confirmar que el servidor tiene esa clave (`AUDIT_BREVO_API_KEY` con `desplegar.sh zenit --credencial`) | Quien administra Brevo; quien despliega |
+| **Prod sin llaves de correo (27 de diciembre)** | Ya sin el bloqueo de IP en Brevo, invitar a un auditor en prod da Error 715 con «Enviar por correo» (falta `AUDIT_BREVO_API_KEY`) y Error 720 con «Generar enlace»: la cuenta se crea, pero Keycloak no puede mandar el correo de activación porque no tiene el SMTP. El último despliegue se hizo sin el archivo de credenciales. Volver a desplegar con `desplegar.sh zenit <commit> --credencial <archivo>` (líneas `SMTP_*` y `AUDIT_BREVO_API_KEY`) y revisar en Keycloak (realm `zenit` → Email) el remitente | Quien despliega |
+
+## Horas: qué zona se muestra
+
+Decidido el 27 de diciembre de 2026: cada marca se muestra en la hora de la
+sede donde se grabó, que es la que vivió la persona, y dice su zona cuando no
+coincide con la de la empresa («02:37, hora de Tijuana»). Días, semanas,
+totales, cierres, bitácora y descargas se cuentan en la hora de la empresa, y
+las pantallas lo dicen («hora de Cancún»). Sin sede conocida, la marca va en la
+hora de la empresa. Está en `web/src/zones.ts` y en `zonaDeSede` /
+`horaDeMarcaje` de `audit-portal/src/auditoria.php`.
+
+| Pendiente | Detalle | Dónde |
+| --- | --- | --- |
+| Hora en la app Android | La terminal y los recibos formatean en la zona de la empresa (`AttendanceRepository.kt`, `scanResult`). Con la regla nueva deberían usar la de la sede de la terminal, o la de la sede evaluada en un teléfono personal | `android/` |
+| Agregar una marca al resolver | El formulario pide la hora en la hora de la empresa y lo dice («Hora de Cancún»), aunque las marcas del día se ven en la de su sede. Si la sede está en otra zona, conviene pedirla en la de la sede; el backend convierte con la zona de la empresa | `web/src/IncidentSheet.tsx`, resolución de incidencias del backend |
+| Lista de Asistencia y tramos del día | «En turno 05:32» y los tramos de la semana siguen en la hora de la empresa porque salen de los cálculos; la ficha de la persona muestra cada marca en la de su sede. Los horarios también tienen su propia zona | `web/src/attendanceModel.ts` |
+| Día por día del portal de auditoría | Entradas, salidas, faltas y retardos se comparan con el horario en la hora de la empresa; el registro de marcajes y su detalle ya van en la de la sede | `audit-portal/src/auditoria.php` (`asistenciaDiaria`) |
+| Suite web completa en Windows | `vitest run` de toda la suite falla en esta estación con «waitFor is not a function» (43 pruebas en `main`); cada archivo pasa solo. No se ha visto en CI | `web/` |
 
 ## Portal de auditoría: pendientes y sugerencias
 
@@ -666,7 +684,7 @@ Lo que quedó abierto al rehacer el [portal de auditoría](portal-auditoria-php.
 | RFC y razón social | La empresa sólo tiene nombre. Un auditor de gobierno probablemente los necesite en pantalla y en el encabezado de las descargas; es un cambio de backend y contrato |
 | Un solo correo con el nombre de la empresa | El auditor nuevo recibe un solo correo (activación que termina en la invitación), pero usa la plantilla estándar de Keycloak y no dice qué empresa invita. Requiere un tema de correo para Keycloak |
 | Expediente desde el portal de auditoría | El enlace «Ir al expediente» lleva al portal de Zenit. Falta comprobar de punta a punta que el auditor externo puede entrar ahí, preparar y descargar el expediente |
-| Traducciones duplicadas | Las frases de la bitácora y los nombres de incidencias están en `web/src/auditModel.ts` y en `audit-portal/src/bitacora.php`. Si cambian en uno, cambiarlas en el otro. El portal de Zenit todavía no traduce las acciones `user.audit_*` |
+| Traducciones duplicadas | Las frases de la bitácora y los nombres de incidencias están en `web/src/auditModel.ts` y en `audit-portal/src/bitacora.php`. Si cambian en uno, cambiarlas en el otro |
 | Librería del PDF | El portal pasó de dompdf a FPDF 1.8.2 para quitar el tope de renglones. Las versiones 1.8.3 en adelante exigen la extensión `gd`, que el portal no usa; si se quiere actualizar, hay que agregarla a la imagen. FPDF usa Windows-1252: un carácter fuera de él (por ejemplo, un emoji en un motivo) sale aproximado en el PDF; el CSV lo conserva |
 | Teléfono y tableta | El portal se revisó en escritorio. Falta probarlo en pantallas chicas |
 | Expediente para quien audita varias empresas | Desde el contrato 0.40.0 una cuenta de auditoría externa puede auditar varias empresas: el portal de auditoría pide elegir una y manda `Zenit-Tenant` en cada consulta. El portal de Zenit (`web/`) no elige empresa, así que con más de una el portal de auditoría no ofrece «Ir al expediente». Falta que el portal de Zenit permita elegir la empresa del expediente, o mover el expediente al portal de auditoría (`audit-portal/public/index.php`, `IdentityResolver.kt`) |
